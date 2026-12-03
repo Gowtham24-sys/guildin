@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Chat</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    /* performance rules for this page: no backdrop-filter, no endless animations, everything short */
+    html, body { height: 100%; overflow: hidden; }
+    .chat { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); animation: slideIn .3s ease; }
+    @keyframes slideIn { from { transform: translateX(-100%); } }
+    .top { position: relative; z-index: 3; display: flex; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 10px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+    .top .ttl { flex: 1; min-width: 0; font-weight: 800; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+    .ib { position: relative; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 17px; cursor: pointer; flex: none; padding: 0; }
+    .bdg { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad, #ff5470); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
+    .alert { position: relative; z-index: 3; margin: 8px 12px 0; padding: 10px 12px; border-radius: 14px; font-size: 13px; background: color-mix(in srgb, var(--warn, #ffb547) 18%, transparent); border: 1px solid color-mix(in srgb, var(--warn, #ffb547) 55%, transparent); display: flex; gap: 8px; align-items: center; }
+    #list { position: relative; z-index: 1; flex: 1; overflow-y: auto; padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 12px; }
+    .empty2 { margin: auto; text-align: center; color: var(--muted); font-size: 14px; }
+    .m { display: flex; flex-direction: column; max-width: 86%; position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .m.in { align-self: flex-start; } .m.me { align-self: flex-end; align-items: flex-end; }
+    .who { font-size: 11px; color: var(--muted); margin: 0 6px 3px; font-weight: 600; } .tm { font-size: 10px; color: var(--muted); margin: 3px 6px 0; }
+    .txt { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.45; } .txt a { color: inherit; text-decoration: underline; }
+    .txt img.pic { max-width: 100%; border-radius: 12px; display: block; cursor: zoom-in; margin-top: 6px; }
+    .bub { padding: 9px 13px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+    .m.me .bub { background: var(--bubme, linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent2) 45%, transparent))); border-color: transparent; }
+    .wm { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: url(logo.png) center 46% / min(70vw, 340px) no-repeat; opacity: .07; }
+    #chat.bg-custom .wm { display: none; }
+    #alerts, #list { position: relative; z-index: 1; }
+    .tk { display: inline-flex; vertical-align: middle; margin-left: 4px; color: var(--muted); } .tk svg { width: 16px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .tk.s2 { color: #b985ff; }
+    .tmr { display: inline-flex; vertical-align: middle; margin-left: 4px; opacity: .8; } .tmr svg { width: 11px; height: 11px; }
+    .locked { display: flex; align-items: center; gap: 10px; padding: 4px 2px; } .locked svg { width: 22px; height: 22px; flex: none; } .locked small { display: block; color: var(--muted); font-size: 12px; }
+    .opt { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; } .opt button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; } .opt button.on { background: var(--accent); border-color: transparent; color: #fff; }
+    .tsh h4 { font-size: 13px; color: var(--muted); font-weight: 800; margin-top: 8px; }
+    /* chat list (WhatsApp style) */
+    .chats { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--bg); }
+    .chats .top2 { display: flex; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 12px 6px; }
+    .chats h1 { flex: 1; font-size: 24px; margin-left: 4px; }
+    .cs { display: flex; align-items: center; gap: 8px; margin: 6px 12px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+    .cs input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); padding: 11px 0; font: inherit; }
+    .cf { display: flex; gap: 8px; padding: 4px 12px 8px; overflow-x: auto; }
+    .cf button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .cf button.on { background: var(--accent); border-color: transparent; color: #fff; }
+    #cl { flex: 1; overflow-y: auto; padding-bottom: 90px; overscroll-behavior: contain; }
+    .ci { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; }
+    .ci:active { background: var(--line); }
+    .ci .mid { flex: 1; min-width: 0; }
+    .ci .nm { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ci .pv { margin-top: 2px; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ci.un .pv { color: var(--text); font-weight: 600; }
+    .ci .rt { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 12px; color: var(--muted); flex: none; }
+    .ci.un .rt { color: var(--accent2); }
+    .ci .ub { min-width: 21px; height: 21px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+    .gav { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; flex: none; }
+    .gav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .csep { padding: 12px 16px 4px; font-size: 12px; font-weight: 800; letter-spacing: .5px; color: var(--muted); }
+    .fab { position: fixed; right: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border: 0; border-radius: 20px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; box-shadow: 0 10px 24px -8px rgba(0,0,0,.7); }
+    .cempty { text-align: center; color: var(--muted); padding: 40px 20px; }
+    .m.in .bub { background: var(--bubin, var(--card)); }
+    /* emoji on their own: big and without a bubble (like WhatsApp) */
+    .bub.eo, .m.me .bub.eo, .m.in .bub.eo { background: none; border: 0; padding: 0 2px; }
+    .eo .txt { font-size: 46px; line-height: 1.15; letter-spacing: 2px; } .eo .emo.u.big { font-size: 46px; margin: 0; }
+    /* small emoji next to the text (my face emoji or any emoji) */
+    .emo { display: inline-block; width: 26px; height: 26px; vertical-align: -7px; margin-left: 5px; } .emo img, .emo svg { width: 100%; height: 100%; border-radius: 50%; display: block; object-fit: cover; }
+    .emo.u { width: auto; height: auto; font-size: 22px; line-height: 1; vertical-align: -3px; }
+    .emo.big { width: 64px; height: 64px; margin: 0; vertical-align: top; } .emo.u.big { font-size: 52px; }
+    /* old-parchment letter: size follows the text. rolled ends, thin cracks, a few loose threads */
+    .letter { display: grid; grid-template-rows: auto 1fr auto; width: fit-content; max-width: 100%; min-width: 96px; filter: drop-shadow(0 3px 7px rgba(0,0,0,.28)); }
+    .letter .roll { height: 11px; border-radius: 6px; position: relative; z-index: 1; background: linear-gradient(180deg, #8c6137, #d3a56f 45%, #8c6137); box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    .letter .roll.b::after { content: ''; position: absolute; left: 10%; right: 10%; top: 100%; height: 12px; background:
+      linear-gradient(100deg, transparent 49%, rgba(150,112,68,.8) 50%, transparent 52%) 0 0 / 22% 100% no-repeat,
+      linear-gradient(80deg, transparent 49%, rgba(150,112,68,.7) 50%, transparent 52%) 38% 0 / 18% 80% no-repeat,
+      linear-gradient(105deg, transparent 49%, rgba(150,112,68,.7) 50%, transparent 52%) 66% 0 / 20% 100% no-repeat,
+      linear-gradient(85deg, transparent 49%, rgba(150,112,68,.6) 50%, transparent 52%) 92% 0 / 12% 65% no-repeat; }
+    .letter .pw { display: grid; grid-template-rows: 1fr; min-height: 0; } .letter.closed .pw { grid-template-rows: 0fr; } .letter.anim .pw { transition: grid-template-rows .8s cubic-bezier(.3,.7,.2,1); }
+    .letter .paper { min-height: 0; overflow: hidden; position: relative; color: #3a2a12; font-family: Georgia, 'Times New Roman', serif; margin: 0 5px;
+      background: radial-gradient(ellipse at 50% 0, rgba(120,80,30,.22), transparent 38%), radial-gradient(ellipse at 50% 100%, rgba(120,80,30,.26), transparent 40%), linear-gradient(90deg, rgba(120,80,30,.16), transparent 14% 86%, rgba(120,80,30,.16)), linear-gradient(180deg, #efe0b4, #e4cd96 60%, #dcc189); }
+    .letter .paper::before, .letter .paper::after { content: ''; position: absolute; left: 0; right: 0; height: 15px; pointer-events: none; opacity: .55; background-repeat: no-repeat; background-size: 100% 100%; }
+    .letter .paper::before { top: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 15' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%237a5528' stroke-width='.5'%3E%3Cpath d='M14 0 l3 5 -2 3 3 4'/%3E%3Cpath d='M52 0 l-2 4 3 3'/%3E%3Cpath d='M96 0 l2 6 -3 4 2 5'/%3E%3C/g%3E%3C/svg%3E"); }
+    .letter .paper::after { bottom: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 15' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%237a5528' stroke-width='.5'%3E%3Cpath d='M26 15 l-3 -5 2 -3 -3 -4'/%3E%3Cpath d='M70 15 l3 -4 -2 -4'/%3E%3Cpath d='M108 15 l-2 -6 3 -3'/%3E%3C/g%3E%3C/svg%3E"); }
+    .letter .paper > div { padding: 12px 14px; } .letter .txt { color: #3a2a12; font-size: 15px; } .letter .txt a { color: #6b3f12; }
+    .letter .vn, .letter .doc { color: #3a2a12; }
+    /* rocket: tows the message in from the screen edge, then puffs away (one time) */
+    .rk { display: flex; align-items: center; gap: 2px; } .rk .jet { display: none; }
+    .rk.anim .jet { display: inline-block; position: relative; font-size: 22px; flex: none; animation: jetgone .4s ease 1.15s forwards; }
+    .m.in .rk.anim { animation: flyL 1.1s cubic-bezier(.2,.75,.25,1) both; } .m.me .rk.anim { animation: flyR 1.1s cubic-bezier(.2,.75,.25,1) both; }
+    @keyframes flyL { from { transform: translateX(-120vw); } to { transform: none; } } @keyframes flyR { from { transform: translateX(120vw); } to { transform: none; } }
+    .m.in .rk .jet { order: 2; transform: rotate(45deg); } .m.me .rk .jet { transform: rotate(-135deg); }
+    @keyframes jetgone { to { opacity: 0; width: 0; font-size: 0; } }
+    .rk.anim .jet::after { content: '💨'; position: absolute; left: 0; top: 0; font-size: 18px; opacity: 0; animation: puff .7s ease 1.1s both; }
+    @keyframes puff { 0% { opacity: .95; transform: scale(.5); } 100% { opacity: 0; transform: scale(2.4); } }
+    /* face (profile photo / cartoon) with short mood animations */
+    .face { position: relative; display: inline-block; width: var(--s, 64px); height: var(--s, 64px); border-radius: 50%; flex: none; }
+    .face .img { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)) center/cover; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: calc(var(--s, 64px) * .4); box-shadow: 0 0 0 3px rgba(255,255,255,.7); }
+    .face .img.cart { display: block; background: none; padding: 0; overflow: hidden; } .face .img.cart svg, .face .img.cart img { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .face .ov { position: absolute; inset: 0; pointer-events: none; font-size: calc(var(--s, 64px) * .34); } .face .ov span { position: absolute; }
+    .face.laugh .img { animation: laugh .55s ease-in-out 3; } @keyframes laugh { 50% { transform: translateY(-9%) rotate(-5deg) scale(1.05); } }
+    .face.cry .img { filter: saturate(.7) hue-rotate(15deg) brightness(.95); animation: sob 1s ease-in-out 2; } @keyframes sob { 50% { transform: translateY(4%) scale(.97); } }
+    .face.cry .ov span { animation: tear 1.1s ease-in 2; top: 52%; } @keyframes tear { from { transform: translateY(0); opacity: 1; } to { transform: translateY(80%); opacity: 0; } }
+    .face.angry .img { filter: saturate(1.7) hue-rotate(-25deg) contrast(1.1); animation: shake .35s linear 4; } @keyframes shake { 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
+    .face.love .img { animation: beat .8s ease-in-out 3; filter: saturate(1.3); } @keyframes beat { 50% { transform: scale(1.1); } }
+    .face.love .ov span { animation: rise 1.6s ease-out 2; bottom: 60%; } @keyframes rise { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translateY(-120%) scale(1.1); opacity: 0; } }
+    .face.wow .img { animation: wow 1.2s ease-in-out 2; } @keyframes wow { 20% { transform: scale(1.18); } 40% { transform: scale(.96); } }
+    .face.cool .img { animation: cool 1.6s ease-in-out 2; } @keyframes cool { 50% { transform: rotate(6deg); } }
+    .moodmsg { display: flex; align-items: center; gap: 8px; } .moodmsg .glyph { font-size: 34px; }
+    /* big emoji in the middle of the screen: pops in, then slowly blurs and vanishes (plays once) */
+    .bigemo { position: fixed; left: 50%; top: 46%; translate: -50% -50%; width: min(82vw, 360px); height: min(82vw, 360px); z-index: 250; pointer-events: none; display: grid; place-items: center; font-size: min(64vw, 285px); line-height: 1; animation: bigpop 1.9s ease forwards; }
+    .bigemo .emo.u { font-size: inherit; margin: 0; vertical-align: baseline; }
+    .bigemo img, .bigemo svg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    @keyframes bigpop { 0% { opacity: 0; transform: scale(.3); filter: blur(0); } 14% { opacity: 1; transform: scale(1.12); } 26% { transform: scale(1); } 58% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(1.18); filter: blur(18px); } }
+    /* composer */
+    #foot { position: relative; z-index: 3; }
+    .comp { display: flex; align-items: flex-end; gap: 6px; padding: 8px 8px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+    .pill { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; border: 1px solid var(--line); background: var(--card); padding: 0 2px; }
+    .pill textarea { flex: 1; min-width: 0; resize: none; max-height: 110px; min-height: 40px; border: 0; background: transparent; color: var(--text); padding: 10px 4px; font: inherit; outline: none; }
+    .pb { width: 36px; height: 40px; border: 0; background: none; color: var(--text); font-size: 20px; cursor: pointer; flex: none; padding: 0; }
+    .send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 18px; cursor: pointer; flex: none; }
+    .chips { display: flex; gap: 8px; padding: 6px 12px 0; flex-wrap: wrap; } .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 22%, transparent); font-size: 12.5px; font-weight: 700; } .chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; padding: 0; }
+    .tray { position: relative; z-index: 3; border-top: 1px solid var(--line); background: var(--card); height: 44vh; display: flex; flex-direction: column; } .tray.hidden { display: none; }
+    .tabs { display: flex; gap: 6px; padding: 8px 10px 4px; } .tabs button { flex: 1; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; } .tabs button.on { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent); }
+    /* emoji panel: glossy dark tiles + a little movement on the expressive ones */
+    .egrid button { background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.17), rgba(255,255,255,.03) 55%, rgba(0,0,0,.28)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 2px 6px rgba(0,0,0,.35); text-shadow: 0 2px 4px rgba(0,0,0,.5); filter: saturate(1.12) contrast(1.04); }
+    .ea { position: relative; display: inline-block; line-height: 1; }
+    .a-laugh, .a-cry { --t: #7fd3ff; }
+    .a-laugh::before, .a-laugh::after, .a-cry::before, .a-cry::after { content: ''; position: absolute; top: 46%; width: .13em; height: .18em; border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; background: var(--t); opacity: 0; pointer-events: none; }
+    .a-laugh { animation: laughMove .55s ease-in-out infinite alternate; }
+    .a-laugh::before { left: 6%; animation: tearL 1.1s ease-out infinite; } .a-laugh::after { right: 6%; animation: tearR 1.1s ease-out .3s infinite; }
+    .a-cry::before { left: 24%; animation: tearD 1.5s ease-in infinite; } .a-cry::after { right: 24%; animation: tearD 1.5s ease-in .6s infinite; }
+    .a-angry { animation: rage .3s linear infinite, redden 1.6s ease-in-out infinite alternate; }
+    .a-angry::before, .a-angry::after { content: ''; position: absolute; top: 6%; width: .22em; height: .22em; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.8), rgba(255,255,255,0) 70%); opacity: 0; pointer-events: none; }
+    .a-angry::before { left: -.05em; animation: steam 1.1s ease-out infinite; } .a-angry::after { right: -.05em; animation: steam 1.1s ease-out .5s infinite; }
+    .a-love { animation: beat .9s ease-in-out infinite; }
+    .a-love::after { content: '❤'; position: absolute; right: -.06em; top: 0; font-size: .3em; color: #ff4d79; opacity: 0; animation: heartUp 1.7s ease-out infinite; pointer-events: none; }
+    .a-cool { overflow: hidden; border-radius: 30%; }
+    .a-cool::after { content: ''; position: absolute; top: 25%; left: -40%; width: 28%; height: 50%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.9), transparent); transform: skewX(-20deg); animation: glint 2.4s ease-in-out infinite; pointer-events: none; }
+    .a-fire { animation: flick .45s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+    .a-shock { animation: shock 1.3s ease-in-out infinite; }
+    .a-party { animation: wob .7s ease-in-out infinite alternate; }
+    .a-sleep::after { content: 'z'; position: absolute; right: -.05em; top: 4%; font: 700 .3em Georgia, serif; color: #cfd2ff; opacity: 0; animation: zz 2s ease-out infinite; pointer-events: none; }
+    @keyframes laughMove { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-.06em) rotate(6deg); } }
+    @keyframes tearL { 0% { opacity: 0; transform: translate(0,0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-.3em,.2em) scale(1); } }
+    @keyframes tearR { 0% { opacity: 0; transform: translate(0,0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(.3em,.2em) scale(1); } }
+    @keyframes tearD { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(.45em); } }
+    @keyframes rage { 25% { transform: translateX(-.015em); } 75% { transform: translateX(.015em); } }
+    @keyframes redden { from { filter: none; } to { filter: hue-rotate(-14deg) saturate(1.7) brightness(.93) drop-shadow(0 0 .1em rgba(255,40,40,.8)); } }
+    @keyframes steam { 0% { opacity: 0; transform: translateY(.1em) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-.38em) scale(1.3); } }
+    @keyframes heartUp { 0% { opacity: 0; transform: translateY(.1em) scale(.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.4em) scale(1.1); } }
+    @keyframes glint { 0%, 55% { left: -40%; opacity: 0; } 62% { opacity: 1; } 100% { left: 120%; opacity: 0; } }
+    @keyframes flick { from { transform: scale(1, .95); } to { transform: scale(1.06, 1.06); } }
+    @keyframes shock { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.1) rotate(-3deg); } 40% { transform: scale(1.1) rotate(3deg); } 60% { transform: scale(1); } }
+    @keyframes wob { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+    @keyframes zz { 0% { opacity: 0; transform: translate(0,.1em) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(.15em,-.35em) scale(1.2); } }
+    /* quick phrases (long-press the message box) */
+    .phr { position: absolute; left: 8px; right: 8px; bottom: 100%; margin-bottom: 6px; z-index: 6; max-height: 46vh; overflow: auto; background: var(--card-solid, #171730); border: 1px solid var(--line); border-radius: 18px; padding: 8px; box-shadow: 0 16px 36px -14px rgba(0,0,0,.8); }
+    .phr h4 { font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 8px 6px; }
+    .phr .ph { display: flex; align-items: center; gap: 6px; } .phr .ph button.t { flex: 1; text-align: left; font: inherit; font-size: 14.5px; color: var(--text); background: none; border: 0; padding: 11px 10px; border-radius: 12px; cursor: pointer; } .phr .ph button.t:active { background: var(--line); }
+    .phr .ph button.x { width: 32px; height: 32px; border: 0; border-radius: 10px; background: rgba(255,93,115,.15); color: var(--bad); cursor: pointer; flex: none; }
+    .phr .add { display: flex; gap: 6px; padding: 8px 4px 2px; border-top: 1px solid var(--line); margin-top: 6px; } .phr .add input { flex: 1; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 9px 12px; font: inherit; outline: none; }
+    /* settings sheet */
+    .sg { border-top: 1px solid var(--line); padding: 4px 0; } .sg:first-of-type { border-top: 0; } .sg > summary { list-style: none; cursor: pointer; font-weight: 800; font-size: 14.5px; padding: 12px 2px; display: flex; align-items: center; } .sg > summary::-webkit-details-marker { display: none; } .sg > summary::after { content: '›'; margin-left: auto; font-size: 20px; color: var(--muted); transition: transform .2s; } .sg[open] > summary::after { transform: rotate(90deg); }
+    .colrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; } .colrow .sw0 { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); flex: none; }
+    .pal { display: none; flex-wrap: wrap; gap: 10px; padding: 4px 0 10px; } .pal.on { display: flex; } .pal button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; } .pal button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+    .esearch { margin: 4px 10px; } .esearch input { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 8px 12px; font: inherit; outline: none; }
+    .cats { display: flex; gap: 4px; padding: 2px 10px; overflow-x: auto; } .cats button { border: 0; background: none; font-size: 20px; padding: 4px 8px; border-radius: 10px; cursor: pointer; flex: none; } .cats button.on { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+    .egrid { flex: 1; overflow-y: auto; padding: 6px 10px 10px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; align-content: start; } .egrid button { border: 0; background: none; font-size: 25px; padding: 5px 0; cursor: pointer; border-radius: 10px; } .egrid button:active { background: var(--line); }
+    .emode { display: flex; gap: 8px; padding: 2px 10px 4px; font-size: 12px; align-items: center; color: var(--muted); } .emode button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; } .emode button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+    .sgrid { flex: 1; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-content: start; } .sgrid button { border: 1px solid var(--line); background: var(--bg); border-radius: 16px; padding: 6px; cursor: pointer; color: var(--text); font: inherit; font-size: 11px; display: grid; justify-items: center; gap: 4px; } .sgrid .emo { margin: 0; width: 58px; height: 58px; }
+    .blocked { text-align: center; padding: 14px; color: var(--muted); font-size: 13px; position: relative; z-index: 3; }
+    /* tools sheet */
+    .tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; } .tgrid button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 18px; padding: 14px 4px 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; display: grid; justify-items: center; gap: 6px; } .tgrid button span { font-size: 28px; }
+    /* document, voice note, poll */
+    .doc { display: flex; align-items: center; gap: 10px; min-width: 190px; cursor: pointer; } .doc .ic { font-size: 30px; } .doc b { font-size: 14px; word-break: break-all; display: block; } .doc small { opacity: .75; font-size: 11.5px; }
+    .vn { display: flex; align-items: center; gap: 10px; min-width: 200px; } .vp { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 15px; cursor: pointer; flex: none; padding: 0; } .vbar { flex: 1; height: 6px; border-radius: 3px; background: rgba(127,127,127,.35); overflow: hidden; } .vbar i { display: block; height: 100%; width: 0; background: var(--accent2, var(--accent)); } .vt { font-size: 12px; opacity: .85; min-width: 34px; text-align: right; }
+    .poll { min-width: 230px; } .poll .q { font-weight: 800; margin-bottom: 2px; font-size: 15px; } .poll .hint { font-size: 11.5px; opacity: .75; margin-bottom: 8px; }
+    .po { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 10px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; cursor: pointer; background: rgba(127,127,127,.08); } .po .fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 30%, transparent); z-index: 0; } .po > * { position: relative; z-index: 1; } .po.on { border-color: var(--accent); } .po .tick { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; font-size: 11px; } .po.on .tick { background: var(--accent); border-color: var(--accent); color: #fff; } .po .lb { flex: 1; font-size: 14px; word-break: break-word; } .po .n { font-weight: 800; font-size: 13px; }
+    .poll.closed .po { cursor: default; } .poll .ft { display: flex; gap: 10px; align-items: center; font-size: 12px; opacity: .9; flex-wrap: wrap; } .poll .ft button { border: 0; background: none; color: inherit; text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+    .rec { display: flex; align-items: center; gap: 10px; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); } .rec .dot { color: #ff3b4e; font-size: 14px; } .rec audio { flex: 1; min-width: 0; height: 38px; }
+    .row2 { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); } .row2:first-of-type { border-top: 0; }
+    .sw { appearance: none; width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; flex: none; transition: background .2s; }
+    .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; } .sw:checked { background: var(--accent); } .sw:checked::after { transform: translateX(20px); }
+    .avprev { width: 130px; height: 130px; margin: 6px auto 8px; } .avprev svg, .avmoods svg { width: 100%; height: 100%; display: block; }
+    .avmoods { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 8px; } .avmoods span { aspect-ratio: 1; }
+    .swr { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; } .swb { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; } .swb.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+    .swt { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; } .swt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+    .lightbox { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.88); display: grid; place-items: center; } .lightbox img { max-width: 96%; max-height: 92%; border-radius: 12px; }
+    .m.sel > .stage { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+    .selbar { position: absolute; inset: 0; z-index: 4; display: none; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; background: var(--bg); } .selbar.on { display: flex; }
+    .fm { border: 2px solid transparent; border-radius: 16px; background: var(--card); padding: 6px 4px 4px; display: grid; justify-items: center; gap: 3px; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; } .fm.on { border-color: var(--accent); color: var(--text); } .fm .emo { margin: 0; width: 54px; height: 54px; } .fm .st { font-size: 10px; min-height: 12px; }
+    .fegrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+    .rngs { display: grid; gap: 4px; margin: 10px 0; font-size: 12px; color: var(--muted); } .rngs input { width: 100%; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; } .seg button { padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; } .seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  /* ===== Old letter (scroll) — matches the reference: wooden rods with acorn knobs, burnt parchment ===== */
+.m .letter { padding: 0 13px; overflow: visible; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+.m .letter .roll { position: relative; z-index: 2; height: 15px; margin: 0 -13px; border-radius: 5px;
+  background: linear-gradient(180deg, #7a4620 0, #c98d4f 22%, #e8bd85 45%, #c48546 68%, #7a4620 100%); box-shadow: 0 1px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,235,200,.5); }
+.m .letter .roll::before, .m .letter .roll::after { content: ''; position: absolute; top: 50%; width: 22px; height: 17px; transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 28%, #f6b25a 0, #cf7a22 45%, #8a4510 80%, #5e2d08 100%); box-shadow: 0 1px 3px rgba(0,0,0,.5), inset 0 -2px 3px rgba(60,25,5,.45); }
+.m .letter .roll::before { left: -6px; border-radius: 60% 38% 38% 60% / 50%; }
+.m .letter .roll::after { right: -6px; border-radius: 38% 60% 60% 38% / 50%; display: block; top: 50%; height: 17px; left: auto; bottom: auto; background-size: auto; background-repeat: no-repeat; }
+.m .letter .roll.b::after { top: 50%; height: 17px; left: auto; right: -6px; }
+.m .letter .pw { margin: 0 4px; }
+.m .letter .paper { margin: 0; color: #3b2710; font-family: Georgia, 'Times New Roman', serif; border-radius: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .42  0 0 0 0 .26  0 0 0 0 .1  0 0 0 .42 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 45%, #ecc994 0, #e2b77c 55%, #cf9a5c 100%);
+  box-shadow: inset 0 0 14px 5px rgba(122,58,16,.62), inset 0 0 2px 1px rgba(84,36,8,.85), inset 0 14px 12px -8px rgba(90,45,12,.5), inset 0 -16px 14px -8px rgba(70,34,10,.6);
+  clip-path: polygon(0 0, 100% 0, 99.2% 7%, 100% 14%, 98.8% 23%, 100% 31%, 99.4% 42%, 100% 53%, 98.9% 64%, 100% 76%, 99.3% 87%, 100% 100%, 0 100%, .8% 91%, 0 81%, 1.2% 70%, 0 58%, .7% 47%, 0 36%, 1.1% 25%, 0 13%, .6% 5%); }
+.m .letter .paper::before, .m .letter .paper::after { content: none; }
+.m .letter .paper > div { padding: 14px 18px; text-shadow: 0 1px 0 rgba(255,236,200,.35); }
+</style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body>
+<div class="chats" id="chats">
+  <div class="top2"><button class="ib" id="cBack" aria-label="Back">←</button><h1>Chats</h1><button class="ib" id="cMenu" aria-label="Menu">⋯</button></div>
+  <div class="cs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cq" placeholder="Search chats and classmates" autocomplete="off" /></div>
+  <div class="cf" id="cf"><button data-f="all" class="on" type="button">All</button><button data-f="unread" type="button">Unread</button><button data-f="groups" type="button">Groups</button></div>
+  <div id="cl"></div>
+  <button class="fab" id="cNew" type="button" aria-label="Make a group">＋</button>
+</div>
+<div class="chat hidden" id="chat">
+  <div class="wm" id="wm"></div>
+  <div class="top">
+    <button class="ib" id="back" aria-label="Back">←<span class="bdg hidden" id="backBdg"></span></button>
+    <div class="ttl" id="ttl">👥 Class chat</div>
+    <button class="ib" id="menuBtn" aria-label="Chat menu">⋯</button>
+    <button class="ib" id="memBtn" aria-label="Members">🧑‍🤝‍🧑<span class="bdg hidden" id="memBdg"></span></button>
+    <div class="selbar" id="selbar"><button class="ib" id="selX" aria-label="Cancel">✕</button><b id="selN" style="flex:1"></b><button class="ib" id="selAll" aria-label="Select all">☑️</button><button class="ib" id="selCopy" aria-label="Copy">📋</button><button class="ib" id="selRep" aria-label="Report">🚩</button><button class="ib" id="selDel" aria-label="Delete">🗑️</button></div>
+  </div>
+  <div id="alerts"></div>
+  <div id="list"></div>
+  <div id="tray" class="tray hidden"></div>
+  <div id="foot"></div>
+</div>
+<input type="file" id="pic" accept="image/*,video/*" class="hidden" /><input type="file" id="doc" class="hidden" />
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="aikeys.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  const G = A.group.id, ME = A.user.id, esc = PH.esc, $ = (s) => document.querySelector(s);
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+  const bigOn = () => LS.get('ph_bigemo', '1') !== '0';
+  const fxOn = () => LS.get('ph_fx', '1') !== '0';          // letter + rocket send styles
+  // expressive emoji get a little movement (tears, steam, hearts...) in the emoji panel and in the big pop-up
+  const EA = { '😂': 'laugh', '🤣': 'laugh', '😆': 'laugh', '😭': 'cry', '😢': 'cry', '🥺': 'cry', '😡': 'angry', '😠': 'angry', '🤬': 'angry', '😤': 'angry', '😍': 'love', '🥰': 'love', '😘': 'love', '😎': 'cool', '😱': 'shock', '😨': 'shock', '😰': 'shock', '🥳': 'party', '🤩': 'party', '🔥': 'fire', '😴': 'sleep' };
+  const animOf = (e) => (EA[e] ? 'ea a-' + EA[e] : '');
+  // chat colours + background (stored on this phone)
+  const PAL = { default: null, ...Object.fromEntries(Object.entries(PH.STATUS_BG)) };
+  const applyLook = () => { const r = document.documentElement.style, me = PAL[LS.get('ph_bubme', 'default')], inn = PAL[LS.get('ph_bubin', 'default')];
+    me ? r.setProperty('--bubme', me) : r.removeProperty('--bubme'); inn ? r.setProperty('--bubin', inn) : r.removeProperty('--bubin');
+    const bg = LS.get('ph_chatbg', ''), c = document.getElementById('chat');
+    c.classList.toggle('bg-custom', !!bg); c.style.backgroundImage = bg ? `linear-gradient(rgba(11,11,22,.42),rgba(11,11,22,.42)), url("${bg}")` : ''; c.style.backgroundSize = bg ? 'cover' : ''; c.style.backgroundPosition = bg ? 'center' : ''; };
+  applyLook();
+  const MOODS = { laugh: ['😂', 'Laugh'], cry: ['😢', 'Cry'], angry: ['😡', 'Angry'], love: ['😍', 'Love'], wow: ['😮', 'Wow'], cool: ['😎', 'Cool'], wink: ['😉', 'Wink'] };
+
+  // ---------- state ----------
+  const people = {}; (await PH.rpc('group_members_public', { p_group: G })).forEach((p) => (people[p.user_id] = { name: p.nickname || p.full_name, full: p.full_name, avatar: p.avatar_path, role: p.role }));
+  const nameOf = (id) => (people[id] ? people[id].name : 'Classmate');
+  let S = await PH.rpc('chat_get_settings', { p_group: G }), faces = {}, peer = null, lastId = 0, busy = false, unread = { group: 0, dm: {} };
+  const MSG = new Map(), sel = new Set(), POLLS = new Map();
+  const isBlocked = (id) => !!(S.peers[id] && S.peers[id].blocked);
+  const loadFaces = async () => { try { faces = await PH.rpc('chat_faces', { p_group: G }); fillSp(document); } catch (_) {} };
+  await loadFaces();
+  let pendFx = '';   // one-time "Fun send" effect
+  let pendTool = null;   // one-time message tools: { view, exp, unlock, anon }
+  const fmtLeft = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 1440 ? Math.floor(m / 1440) + 'd ' + Math.floor((m % 1440) / 60) + 'h' : m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min'; };
+  const tickHtml = (st) => `<span class="tk s${st}" aria-label="${st === 2 ? 'Read' : st === 1 ? 'Delivered' : 'Sent'}"><svg viewBox="0 0 16 12">${st >= 1 ? '<path d="M1 6.5l3.5 3.5L12 2"/><path d="M6 8.5l1.5 1.5L15 2"/>' : '<path d="M3 6.5l3.5 3.5L14 2"/>'}</svg></span>`;
+  const metaHtml = (m) => clock(m.at)
+    + (m.anon && m.sender === ME ? `<span class="tmr" title="Your profile is hidden">${PH.ICON('user', 11)}</span>` : '')
+    + (m.expires_at || m.view_secs ? `<span class="tmr" title="Disappearing message">${PH.ICON('clock', 11)}</span>` : '')
+    + (m.sender === ME && m.unlock_at && new Date(m.unlock_at) > new Date() ? `<span class="tmr" title="Opens later">${PH.ICON('lock', 11)}</span>` : '')
+    + (m.sender === ME && m.st != null && !m.removed ? tickHtml(m.st) : '');
+  const toolArgs = () => { if (!pendTool) return {}; const a = {}; if (pendTool.view && !isG(peer)) a.p_view_secs = pendTool.view; if (pendTool.exp) a.p_expires_in = pendTool.exp; if (pendTool.unlock) a.p_unlock_at = pendTool.unlock; if (pendTool.anon && (!peer || isG(peer))) a.p_anon = true; return a; };
+
+  // ---------- your own groups (made by students; a group is a conversation whose id looks like g:<id>) ----------
+  const isG = (p) => typeof p === 'string' && p.startsWith('g:');
+  let CG = {};
+  async function loadGroups() { try { const a = await PH.rpc('cgroup_list', { p_group: String(G) }); CG = {}; (a || []).forEach((g) => (CG[g.id] = g)); } catch (_) { /* groups need the one-time backend setup */ } }
+  const gName = (p) => (CG[p.slice(2)] ? CG[p.slice(2)].name : 'Group');
+  const sendRpc = (name, a) => { a = { ...a, ...toolArgs() }; const used = !!pendTool, done = (r) => { if (used) { pendTool = null; renderChips(); } return r; };
+    if (!isG(peer)) return PH.rpc(name, a).then(done); const { p_group, p_to, ...rest } = a; return PH.rpc(name === 'chat_send' ? 'cgroup_send' : 'cgroup_send_file', { p_gid: peer.slice(2), ...rest }).then(done); };
+  const fetchMsgs = (p, after) => (isG(p) ? PH.rpc('cgroup_fetch', { p_gid: p.slice(2), p_after: after }) : PH.rpc('chat_fetch', { p_group: G, p_peer: p, p_after: after }));
+  const backendHint = (e) => (/could not find the function|PGRST202|cgroup_/i.test(String(e.message)) ? 'Groups need the one-time backend setup (run sql/34_guildin.sql in Supabase).' : e.message);
+  // the chat you use most opens by itself when you open Chat
+  const trackUse = (p) => { let u = {}; try { u = JSON.parse(LS.get('ph_chat_use', '{}')); } catch (_) {} const k = p || 'class'; u[k] = (u[k] || 0) + 1; LS.set('ph_chat_use', JSON.stringify(u)); };
+  function favChat() {
+    if (LS.get('ph_chat_fav_on', '0') !== '1') return null; let u = {}; try { u = JSON.parse(LS.get('ph_chat_use', '{}')); } catch (_) {}
+    let tot = 0, best = null; for (const k in u) { if (k === 'class' || k in people || (isG(k) && CG[k.slice(2)])) { tot += u[k]; if (!best || u[k] > u[best]) best = k; } }
+    return best && best !== 'class' && tot >= 10 && u[best] >= 6 && u[best] / tot >= 0.5 ? best : null;
+  }
+
+  // ---------- emoji pieces ----------
+  function emoHtml(uid, mood, extra) { const u = MOODS[mood]; return u ? `<span class="emo u ${extra || ''}">${u[0]}</span>` : ''; }
+  const uniHtml = (e, extra, anim) => `<span class="emo u ${extra || ''}">${anim && animOf(e) ? `<span class="${animOf(e)}">${esc(e)}</span>` : esc(e)}</span>`;
+  const emoOf = (m, extra) => (m.emo && m.emo.startsWith('face:') ? emoHtml(m.sender, m.emo.slice(5), extra) : m.emo ? uniHtml(m.emo, extra) : m.mood ? emoHtml(m.sender, m.mood, extra) : '');
+  const SPC = new Map();
+  async function fillSp(root) {
+    root.querySelectorAll('img[data-sp]').forEach(async (el) => { const p = el.dataset.sp; el.removeAttribute('data-sp'); let u = SPC.get(p); if (!u) { u = await PH.signedUrl('chat-media', p); if (u) SPC.set(p, u); } if (u) el.src = u; });
+  }
+  async function fillPics(root) {
+    root.querySelectorAll('img.pic[data-p]').forEach(async (el) => { const p = el.dataset.p; el.removeAttribute('data-p'); const u = await PH.signedUrl('chat-media', p); if (u) el.src = u; el.onclick = () => { if (sel.size) return; const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = `<img src="${u}">`; l.onclick = () => l.remove(); document.body.appendChild(l); }; });
+  }
+  const faceBucket = (p) => (p && p.startsWith(G + '/') ? 'chat-media' : 'avatars');
+  function headFace(uid, size) {
+    const f = faces[uid], p = people[uid] || { name: '?' };
+    return `<span class="face" style="--s:${size}px" data-fp="${esc(f || p.avatar || '')}"><span class="img">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span></span>`;
+  }
+  async function fillFaces(root) {
+    root.querySelectorAll('.face[data-fp]').forEach(async (el) => { const p = el.dataset.fp; el.removeAttribute('data-fp'); if (!p) return; const u = await PH.signedUrl(faceBucket(p), p); if (u) { const im = el.querySelector('.img'); im.style.backgroundImage = `url("${u}")`; im.textContent = ''; } });
+  }
+
+  // ---------- big emoji in the middle of the screen (plays once; no endless animation) ----------
+  let bigT = null;
+  function showBig(html) {
+    if (!bigOn() || document.hidden) return;
+    document.querySelectorAll('.bigemo').forEach((n) => n.remove()); clearTimeout(bigT);
+    const d = document.createElement('div'); d.className = 'bigemo'; d.innerHTML = html; document.body.appendChild(d); fillSp(d);
+    bigT = setTimeout(() => d.remove(), 1950);
+  }
+  const FIRSTEMO = /\p{Extended_Pictographic}(?:‍\p{Extended_Pictographic}|️|\p{Emoji_Modifier})*/u;
+  const bigOf = (m) => { if (m.removed || m.kind === 'poll' || m.kind === 'doc' || m.kind === 'voice') return ''; const e = m.emo ? emoOf(m, '') : m.mood ? emoHtml(m.sender, m.mood, '') : (() => { const x = m.body && !m.image ? m.body.match(FIRSTEMO) : null; return x ? uniHtml(x[0], '', true) : ''; })(); return e; };
+  // a message made only of emoji (1 to 5) is shown big, without a bubble
+  const EMO_G = /\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|\ufe0f|\p{Emoji_Modifier})*/gu;
+  const emojiOnly = (m) => { if (m.removed || m.image || m.kind) return false; if (!m.body) return !!(m.emo || m.mood); const t = m.body.trim(), g = t.match(EMO_G); return !!g && g.length <= 5 && t.replace(EMO_G, '').replace(/\s/g, '') === ''; };
+
+  // ---------- message rendering ----------
+  const clock = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+  const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  const fmtSize = (n) => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1e3)) + ' KB');
+  const fmtDur = (ms) => { const s = Math.round((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const fileIcon = (n) => (/\.pdf$/i.test(n) ? '📕' : /\.(docx?|odt|rtf)$/i.test(n) ? '📘' : /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(n) ? '🎞️' : /\.(xlsx?|csv|ods)$/i.test(n) ? '📗' : /\.(pptx?|odp)$/i.test(n) ? '📙' : /\.(zip|rar|7z)$/i.test(n) ? '🗜️' : '📄');
+  function pollHtml(p) {
+    const tot = p.options.reduce((a, o) => a + o.n, 0) || 0;
+    return `<div class="poll ${p.closed ? 'closed' : ''}" data-poll="${p.id}"><div class="q">📊 ${esc(p.question)}</div><div class="hint">${p.closed ? '🔒 Poll closed' : p.multi ? 'Select one or more' : 'Select one — tap again to remove'}</div>
+      ${p.options.map((o) => `<div class="po ${o.mine ? 'on' : ''}" data-o="${o.id}"><span class="fill" style="width:${tot ? Math.round((o.n / tot) * 100) : 0}%"></span><span class="tick">${o.mine ? '✓' : ''}</span><span class="lb">${esc(o.label)}</span><span class="n">${o.n}</span></div>`).join('')}
+      <div class="ft"><span>${p.voters} voted</span><button data-who="1">Who voted</button>${p.creator === ME && !p.closed ? '<button data-close="1">Close poll</button>' : ''}</div></div>`;
+  }
+  const paintPolls = () => document.querySelectorAll('#list .poll[data-poll]').forEach((el) => { const p = POLLS.get(+el.dataset.poll); if (p) el.outerHTML = pollHtml(p); });
+  async function loadPolls() {
+    const ids = [...MSG.values()].filter((m) => m.poll && !m.removed).map((m) => m.poll).slice(-25); if (!ids.length) return;
+    try { (await PH.rpc('poll_results', { p_group: G, p_polls: ids })).forEach((p) => POLLS.set(p.id, p)); paintPolls(); } catch (_) {}
+  }
+  function inner(m, mine) {
+    if (m.locked) return `<div class="locked">${PH.ICON('lock', 22)}<div><b>Locked message</b><small data-u="${esc(m.unlock_at)}">Opens later</small></div></div>`;
+    if (m.removed) return '<div class="txt muted"><i>🚫 Message removed</i></div>';
+    if (m.kind === 'poll') return `<div class="poll" data-poll="${m.poll}"><div class="q">📊 ${esc(m.body || 'Poll')}</div><div class="hint">Loading…</div></div>`;
+    if (m.kind === 'voice' && m.file) return `<div class="vn" data-vp="${esc(m.file.path)}" data-dur="${m.dur || 0}"><button class="vp" type="button" aria-label="Play">▶</button><div class="vbar"><i></i></div><span class="vt">${fmtDur(m.dur)}</span></div>`;
+    if (m.kind === 'doc' && m.file) return `<div class="doc" data-dp="${esc(m.file.path)}" data-dn="${esc(m.file.name || 'file')}"><span class="ic">${fileIcon(m.file.name || '')}</span><div><b>${esc(m.file.name || 'File')}</b><small>${fmtSize(m.file.size)} · tap to open</small></div></div>`;
+    let h = '';
+    const big = !m.body && (m.emo || m.mood) ? 'big' : '', e = emoOf(m, big);
+    if (m.body || e) h += `<div class="txt">${m.body ? linkify(m.body) : ''}${e}</div>`;
+    if (m.image) h += `<div class="txt"><img class="pic" data-p="${esc(m.image)}" alt="photo"></div>`;
+    return h;
+  }
+  function msgHtml(m, fresh) {
+    const mine = m.sender === ME, who = !mine && (!peer || isG(peer)) ? `<div class="who">${m.anon || !m.sender ? 'Anonymous' : esc(nameOf(m.sender))}</div>` : '', fx = m.removed || !fxOn() ? '' : m.fx;
+    let body;
+    if (fx === 'letter') body = `<div class="letter ${fresh ? 'anim closed' : ''}"><div class="roll"></div><div class="pw"><div class="paper"><div>${inner(m, mine)}</div></div></div><div class="roll b"></div></div>`;
+    else if (fx === 'rocket') body = `<div class="rk ${fresh ? 'anim' : ''}"><span class="jet">🚀</span><div class="bub">${inner(m, mine)}</div></div>`;
+    else body = `<div class="bub ${emojiOnly(m) ? 'eo' : ''}">${inner(m, mine)}</div>`;
+    return `<div class="m ${mine ? 'me' : 'in'}" data-id="${m.id}">${who}<div class="stage">${body}</div><div class="tm">${metaHtml(m)}</div></div>`;
+  }
+  function paint(msgs, replace) {
+    const list = $('#list'), near = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
+    if (replace) { list.innerHTML = ''; POLLS.clear(); }
+    if (replace && !msgs.length) list.innerHTML = `<div class="empty2">${peer ? 'Say hi 👋' : 'No messages yet. Start the class chat! 💬'}</div>`;
+    else { const e = list.querySelector('.empty2'); if (e) e.remove(); }
+    const tmp = document.createElement('div'); msgs.forEach((m) => MSG.set(m.id, m));
+    msgs.forEach((m) => tmp.insertAdjacentHTML('beforeend', msgHtml(m, !replace)));
+    const nodes = [...tmp.children]; nodes.forEach((n) => list.appendChild(n));
+    if (msgs.length) remember(peer, msgs[msgs.length - 1]);
+    fillFaces(list); fillPics(list); fillSp(list); loadPolls(); tickLocks();
+    nodes.forEach((n) => { const lt = n.querySelector('.letter.closed'); if (lt) setTimeout(() => lt.classList.remove('closed'), 250); });
+    if (!replace) { const last = [...msgs].reverse().find((m) => bigOf(m)); if (last) showBig(bigOf(last)); }
+    if (near || replace) list.scrollTop = list.scrollHeight;
+  }
+
+  function tickLocks() { document.querySelectorAll('#list [data-u]').forEach((el) => { const ms = new Date(el.dataset.u) - Date.now(); el.textContent = ms <= 0 ? 'Opening…' : 'Opens in ' + fmtLeft(ms); }); }
+  const needsSync = () => { for (const m of MSG.values()) if (m.expires_at || m.unlock_at || m.view_secs || (m.sender === ME && m.st != null && m.st < 2)) return true; return false; };
+  function reconcile(msgs) {
+    const list = $('#list'), ids = new Set(msgs.map((m) => m.id)), minId = msgs.length ? msgs[0].id : Infinity;
+    list.querySelectorAll('.m[data-id]').forEach((n) => { const id = +n.dataset.id; if (!ids.has(id) && id >= minId || (!msgs.length && MSG.has(id))) { n.remove(); MSG.delete(id); } });
+    let redo = false;
+    msgs.forEach((m) => { const n = list.querySelector(`.m[data-id="${m.id}"]`), old = MSG.get(m.id); if (!n) return;
+      if (old && (!!old.locked !== !!m.locked || !!old.removed !== !!m.removed)) { n.outerHTML = msgHtml(m, false); redo = true; }
+      else { const tm = n.querySelector('.tm'); if (tm) tm.innerHTML = metaHtml(m); }
+      MSG.set(m.id, m); });
+    if (redo) { fillFaces(list); fillPics(list); fillSp(list); }
+    tickLocks();
+  }
+  async function syncView() {
+    if (document.hidden || view !== 'chat' || busy || !needsSync()) return;
+    const mine = peer; let msgs; try { msgs = await fetchMsgs(mine, 0); } catch (_) { return; }
+    if (mine === peer && view === 'chat') reconcile(msgs);
+  }
+  setInterval(syncView, 7000); setInterval(() => { if (view === 'chat') tickLocks(); }, 30000);
+
+  // ---------- chat list (like WhatsApp: everyone and every group, newest first) ----------
+  let view = 'list', filt = 'all', pushed = false, ovT = 0;
+  const PV = (() => { try { return JSON.parse(LS.get('ph_prev', '{}')) || {}; } catch (_) { return {}; } })();
+  const keyOf = (p) => p || 'class';
+  const previewOf = (m) => { if (!m) return ''; if (m.removed) return 'Message removed'; if (m.locked) return 'Locked message'; if (m.kind === 'poll') return 'Poll: ' + (m.body || ''); if (m.kind === 'voice') return 'Voice note';
+    if (m.kind === 'doc') return (m.file && m.file.name) || 'File'; if (m.image && !m.body) return 'Photo'; if (m.body) return m.body.slice(0, 80);
+    if (m.emo) return m.emo.startsWith('face:') ? (MOODS[m.emo.slice(5)] || [''])[0] : m.emo; if (m.mood && MOODS[m.mood]) return MOODS[m.mood][0]; return ''; };
+  const remember = (p, m) => { if (!m) return; PV[keyOf(p)] = { t: previewOf(m), at: m.at, s: m.sender }; LS.set('ph_prev', JSON.stringify(PV)); };
+  const listTime = (iso) => { const d = new Date(iso), n = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(n) - day(d)) / 864e5);
+    if (diff <= 0) return clock(iso); if (diff === 1) return 'Yesterday'; if (diff < 7) return d.toLocaleDateString('en-IN', { weekday: 'short' }); return d.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' }); };
+  const GIC = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.2 4.5 2 4.5 4.9"/></svg>';
+  function listItems() {
+    const items = [{ key: 'class', kind: 'class', name: 'Class chat', pv: PV.class, un: unread.group || 0 }];
+    Object.values(CG).forEach((g) => items.push({ key: 'g:' + g.id, kind: 'group', name: g.name, pv: g.last ? { t: previewOf(g.last), at: g.last.at, s: g.last.sender } : PV['g:' + g.id], un: g.unread || 0 }));
+    Object.entries(people).filter(([id]) => id !== ME).forEach(([id, pp]) => items.push({ key: id, kind: 'dm', name: pp.name, person: pp, pv: PV[id], un: (unread.dm && unread.dm[id]) || 0, muted: !!(S.peers[id] && S.peers[id].muted) }));
+    items.forEach((i) => (i.at = i.pv && i.pv.at ? new Date(i.pv.at).getTime() : 0));
+    const order = { class: 0, group: 1, dm: 2 };
+    return items.sort((a, b) => (b.at ? 1 : 0) - (a.at ? 1 : 0) || (a.at && b.at ? b.at - a.at : order[a.kind] - order[b.kind] || a.name.localeCompare(b.name)));
+  }
+  function renderList() {
+    const q = ($('#cq').value || '').trim().toLowerCase(); let items = listItems();
+    if (q) items = items.filter((i) => i.name.toLowerCase().includes(q));
+    if (filt === 'unread') items = items.filter((i) => i.un); if (filt === 'groups') items = items.filter((i) => i.kind !== 'dm');
+    let html = '', sepDone = false;
+    items.forEach((i) => {
+      if (!sepDone && !i.at && i.kind === 'dm' && !q && filt === 'all') { html += '<div class="csep">CLASSMATES</div>'; sepDone = true; }
+      const who = i.pv && i.pv.s ? (i.pv.s === ME ? 'You: ' : i.kind !== 'dm' ? esc(nameOf(i.pv.s)) + ': ' : '') : '';
+      const sub = i.pv && i.pv.t ? who + esc(i.pv.t) : i.kind === 'dm' ? 'Tap to chat' : i.kind === 'class' ? 'Everyone in your class' : 'Group';
+      html += `<div class="ci ${i.un ? 'un' : ''}" data-open="${i.key}">${i.kind === 'dm' ? PH.avatarHtml(i.name, i.person.avatar, 52) : `<span class="gav">${GIC}</span>`}<div class="mid"><div class="nm">${esc(i.name)}</div><div class="pv">${sub}</div></div><div class="rt"><span>${i.at ? listTime(i.pv.at) : ''}</span>${i.un ? `<span class="ub">${i.un > 99 ? '99+' : i.un}</span>` : i.muted ? '<span>muted</span>' : ''}</div></div>`;
+    });
+    $('#cl').innerHTML = html || '<div class="cempty">Nothing here yet.</div>'; PH.fillAvatars($('#cl'));
+  }
+  async function loadOverview(force) {
+    if (document.hidden || view !== 'list') return; if (!force && Date.now() - ovT < 15000) return; ovT = Date.now();
+    await loadGroups();
+    try {
+      const ov = await PH.rpc('chat_overview', { p_group: G }); unread = ov.unread || unread;
+      Object.entries(ov.last || {}).forEach(([k, m]) => remember(k === 'class' ? null : k, m));
+    } catch (_) {
+      // older backend without chat_overview: fall back to unread counts + a few fetches
+      try { unread = await PH.rpc('chat_unread', { p_group: G }); } catch (__) {}
+      renderList();
+      const want = new Set(['class']); Object.keys(unread.dm || {}).filter((id) => unread.dm[id] > 0).forEach((id) => want.add(id));
+      await Promise.all([...want].filter((k) => k === 'class' || people[k]).slice(0, 14).map(async (k) => { try { const ms = await fetchMsgs(k === 'class' ? null : k, 0); if (ms.length) remember(k === 'class' ? null : k, ms[ms.length - 1]); } catch (_) {} }));
+    }
+    if (view === 'list') renderList();
+  }
+  function showList() {
+    view = 'list'; peer = null; sel.clear(); closeTray(); closePhrases(); $('#chat').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); loadOverview(true);
+  }
+  function showChat() {
+    view = 'chat'; $('#chats').classList.add('hidden'); $('#chat').classList.remove('hidden');
+    if (!pushed) { try { history.pushState({ ph: 'chat' }, ''); pushed = true; } catch (_) {} }
+  }
+  window.addEventListener('popstate', () => { pushed = false; if (view === 'chat') showList(); });
+  const backToList = () => { if (pushed) history.back(); else showList(); };
+  $('#cl').onclick = (e) => { const r = e.target.closest('[data-open]'); if (r) guard(() => openChat(r.dataset.open === 'class' ? null : r.dataset.open)); };
+  $('#cq').oninput = renderList;
+  $('#cf').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filt = b.dataset.f; $('#cf').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderList(); };
+  $('#cBack').onclick = () => (location.href = 'home.html');
+  $('#cNew').onclick = () => makeGroupSheet();
+  $('#cMenu').onclick = () => { const m = PH.sheet(`<h2>Chats</h2><div class="stack" style="margin-top:12px"><button class="btn ghost" id="m1" type="button">＋ Make a group</button><button class="btn ghost" id="m2" type="button">⚙️ Chat settings</button></div>`);
+    m.el.querySelector('#m1').onclick = () => { m.close(); makeGroupSheet(); }; m.el.querySelector('#m2').onclick = () => { m.close(); settingsSheet(); }; };
+
+  // ---------- load / realtime ----------
+  async function openChat(p, auto) {
+    if (!auto) trackUse(p);
+    showChat();
+    peer = p; lastId = 0; $('#list').innerHTML = ''; MSG.clear(); sel.clear(); updSel(); closeTray();
+    $('#ttl').innerHTML = isG(p) ? `👥 <span>${esc(gName(p))}</span>` : p ? `${headFace(p, 30)} <span>${esc(nameOf(p))}</span>` : '👥 Class chat'; fillFaces($('#ttl'));
+    pendTool = null; renderFooter();
+    const msgs = await fetchMsgs(p, 0);
+    paint(msgs, true); if (msgs.length) { lastId = msgs[msgs.length - 1].id; markRead(); }
+    refreshBadges();
+  }
+  function markRead() { if (lastId && isG(peer)) { PH.rpc('cgroup_mark_read', { p_gid: peer.slice(2), p_last: lastId }).catch(() => {}); return; } if (lastId && !isG(peer)) PH.rpc('chat_mark_read', { p_group: G, p_peer: peer, p_last: lastId }).catch(() => {}); }
+  async function poll() {
+    if (busy || document.hidden || view !== 'chat') return; busy = true;
+    try {
+      const mine = peer; const msgs = await fetchMsgs(mine, lastId);
+      if (mine === peer && msgs.length) { paint(msgs, false); lastId = msgs[msgs.length - 1].id; markRead(); }
+      else if (mine === peer) loadPolls();
+    } catch (_) {}
+    busy = false;
+  }
+  async function refreshBadges() {
+    if (document.hidden) return;
+    try { unread = await PH.rpc('chat_unread', { p_group: G }); } catch (_) { return; }
+    PH.rpc('chat_delivered_ping').catch(() => {});
+    if (view === 'list') { loadOverview(true); }
+    const dms = Object.entries(unread.dm).filter(([id]) => id !== peer).reduce((a, [, n]) => a + n, 0);
+    const set = (el, n) => { el.textContent = n > 99 ? '99+' : n; el.classList.toggle('hidden', !n); };
+    set($('#memBdg'), dms); set($('#backBdg'), peer ? unread.group : 0);
+  }
+  // Realtime broadcast "ping": tells others to fetch right now, so no fast polling is needed
+  let ch = null;
+  try {
+    const sb = window.supabase.createClient(PEERHUB.SUPABASE_URL, PEERHUB.SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    sb.realtime.setAuth(A.session.access_token);
+    ch = sb.channel('chat-' + G, { config: { broadcast: { self: false } } });
+    ch.on('broadcast', { event: 'ping' }, ({ payload }) => { if (!payload || document.hidden) return; if (view === 'list') { loadOverview(true); return; }
+      if ((payload.to == null && peer == null) || (payload.to === ME && payload.from === peer) || (isG(peer) && payload.to === peer)) poll(); else if (payload.to === ME || payload.to == null) refreshBadges(); });
+    ch.subscribe();
+  } catch (_) { ch = null; }
+  const ping = () => { try { ch && ch.send({ type: 'broadcast', event: 'ping', payload: { from: ME, to: peer } }); } catch (_) {} };
+  async function loadAlerts() {
+    if (!A.isStaff) return; let seen = []; try { seen = JSON.parse(sessionStorage.getItem('ph_chat_alert') || '[]'); } catch (_) {}
+    try { const a = (await PH.rpc('chat_alerts_now', { p_group: G })).filter((x) => !seen.includes(x.id));
+      $('#alerts').innerHTML = a.slice(0, 1).map((x) => `<div class="alert fade-in">⚠️ <span class="grow">${esc(x.note)}</span><button class="link" data-x="${x.id}">Got it</button></div>`).join('');
+      $('#alerts').onclick = (e) => { const b = e.target.closest('[data-x]'); if (!b) return; seen.push(+b.dataset.x); try { sessionStorage.setItem('ph_chat_alert', JSON.stringify(seen)); } catch (_) {} $('#alerts').innerHTML = ''; }; } catch (_) {}
+  }
+
+  // ---------- report a message ----------
+  const REASONS = [['bullying', '😞 Bullying / hurtful'], ['abuse', '🤬 Abusive words'], ['adult', '🔞 Adult content'], ['spam', '📢 Spam'], ['other', '❓ Something else']];
+  function reportSheet(id) {
+    const s = PH.sheet(`<h2>🚩 Report this message</h2><p class="muted small" style="margin:4px 0 10px">Your class admin and CRs will review it. They see only this message. Your report stays private.</p><div class="stack">${REASONS.map(([k, l]) => `<button class="btn ghost" data-r="${k}">${l}</button>`).join('')}</div>`);
+    s.el.onclick = (ev) => { const r = ev.target.closest('[data-r]'); if (!r) return; guard(async () => { await PH.rpc('chat_report', { p_group: G, p_message: id, p_reason: r.dataset.r }); s.close(); PH.toast('Reported. Thank you 🙏', 'success'); }); };
+  }
+
+  // ---------- long-press a message to select (like WhatsApp): copy / report / delete ----------
+  function updSel() {
+    document.querySelectorAll('#list .m').forEach((n) => n.classList.toggle('sel', sel.has(+n.dataset.id)));
+    $('#selbar').classList.toggle('on', sel.size > 0); $('#selN').textContent = sel.size + ' selected';
+    const ms = [...sel].map((id) => MSG.get(id)).filter(Boolean);
+    $('#selCopy').classList.toggle('hidden', !ms.some((m) => m.body));
+    $('#selRep').classList.toggle('hidden', !(ms.length === 1 && ms[0].sender !== ME && !ms[0].removed));
+  }
+  const toggleSel = (id) => { if (sel.has(id)) sel.delete(id); else sel.add(id); updSel(); };
+  let lpT = null, lpFired = false, lpX = 0, lpY = 0;
+  const L = $('#list');
+  L.addEventListener('pointerdown', (e) => { const m = e.target.closest('.m'); if (!m) return; lpFired = false; lpX = e.clientX; lpY = e.clientY; clearTimeout(lpT);
+    lpT = setTimeout(() => { lpFired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (_) {} toggleSel(+m.dataset.id); }, 450); });
+  L.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 9) { clearTimeout(lpT); lpT = null; } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => L.addEventListener(ev, () => { clearTimeout(lpT); lpT = null; }));
+  L.addEventListener('contextmenu', (e) => { const m = e.target.closest('.m'); if (m) { e.preventDefault(); if (!sel.has(+m.dataset.id)) toggleSel(+m.dataset.id); } });
+  L.addEventListener('click', (e) => { const m = e.target.closest('.m'); if (lpFired) { lpFired = false; e.stopPropagation(); e.preventDefault(); return; }
+    if (sel.size && m) { e.stopPropagation(); e.preventDefault(); toggleSel(+m.dataset.id); } }, true);
+  $('#selX').onclick = () => { sel.clear(); updSel(); };
+  $('#selAll').onclick = () => { document.querySelectorAll('#list .m').forEach((n) => sel.add(+n.dataset.id)); updSel(); };
+  $('#selCopy').onclick = () => { const t = [...sel].sort((a, b) => a - b).map((id) => (MSG.get(id) || {}).body).filter(Boolean).join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => PH.toast('Copied', 'success')).catch(() => PH.toast('Could not copy', 'error')); sel.clear(); updSel(); };
+  $('#selRep').onclick = () => { if (isG(peer)) { sel.clear(); updSel(); return PH.toast('To report a message in a group, tell your CR or admin.', 'info'); } const id = [...sel][0]; sel.clear(); updSel(); reportSheet(id); };
+  $('#selDel').onclick = () => {
+    const ids = [...sel], ms = ids.map((id) => MSG.get(id)).filter(Boolean), allMine = ms.length && ms.every((m) => m.sender === ME && !m.removed);
+    const s = PH.sheet(`<h2>Delete ${ids.length} message${ids.length > 1 ? 's' : ''}?</h2><div class="stack" style="margin-top:12px">
+      ${allMine ? '<button class="btn" id="dAll" style="background:var(--bad)">Delete for everyone</button>' : ''}${isG(peer) ? '' : '<button class="btn ghost" id="dMe">Delete for me</button>'}<button class="btn ghost" id="dNo">Cancel</button></div>
+      ${allMine ? '' : '<p class="muted small" style="margin-top:8px">You can delete for everyone only your own messages.</p>'}`);
+    s.el.querySelector('#dNo').onclick = s.close;
+    const dMeB = s.el.querySelector('#dMe'); if (dMeB) dMeB.onclick = () => guard(async () => { await PH.rpc('chat_hide_messages', { p_group: G, p_ids: ids }); s.close(); sel.clear(); await openChat(peer); });
+    const da = s.el.querySelector('#dAll'); if (da) da.onclick = () => guard(async () => { if (isG(peer)) await PH.rpc('cgroup_delete', { p_gid: peer.slice(2), p_ids: ids }); else await PH.rpc('chat_delete_messages', { p_group: G, p_ids: ids }); s.close(); sel.clear(); await openChat(peer); });
+  };
+  async function reportsSheet() {
+    const list = await PH.rpc('chat_reports_list', { p_group: G });
+    const s = PH.sheet(`<h2>🚩 Reported messages</h2>${list.length ? list.map((r) => `<div class="row2" style="align-items:flex-start;flex-direction:column;gap:6px"><div><b>${esc(nameOf(r.sender))}</b> <span class="muted small">· ${esc(r.reason)} · ${r.count} report${r.count > 1 ? 's' : ''}${r.private ? ' · private chat' : ''}</span></div>
+      <div class="txt">${esc(r.body || (r.image ? '📷 photo' : ''))}</div><div class="row" style="gap:8px"><button class="btn small" data-rm="${r.id}">Remove message</button><button class="btn small ghost" data-ok="${r.id}">Dismiss</button></div></div>`).join('') : '<p class="muted">No open reports 🎉</p>'}`);
+    s.el.onclick = (e) => { const a = e.target.closest('[data-rm],[data-ok]'); if (!a) return; guard(async () => { await PH.rpc('chat_resolve_report', { p_report: +(a.dataset.rm || a.dataset.ok), p_remove: !!a.dataset.rm }); s.close(); reportsSheet(); }); };
+  }
+
+  // ---------- emoji data (native unicode): category -> "emoji keyword" ----------
+  const CATS = [
+    ['😀', 'Smileys', '😀 smile|😃 happy|😄 grin|😁 beam|😆 laugh|😅 sweat|😂 joy|🤣 rofl|🙂 slight|😉 wink|😊 blush|😇 angel|🥰 love|😍 heart eyes|😘 kiss|😋 yum|😜 silly|🤪 crazy|🤗 hug|🤔 think|😐 neutral|😴 sleep|😎 cool|🤩 star|🥳 party|😏 smirk|😒 unamused|🙄 eyeroll|😬 grimace|😌 relieved|😔 sad|😢 cry|😭 sob|😤 angry|😡 mad|🤬 swear|😱 scream|😨 fear|😰 anxious|🥺 plead|😳 flushed|🤯 mind blown|😵 dizzy|🤒 sick|🤕 hurt|🥵 hot|🥶 cold|😷 mask'],
+    ['👍', 'Hands', '👍 thumbs up|👎 thumbs down|👏 clap|🙌 raise|🙏 pray thanks|🤝 handshake|💪 strong|✌️ peace|🤞 luck|🤟 love you|👌 ok|👋 wave|🤙 call|☝️ point|👇 down|👉 right|👈 left|✊ fist|👊 punch|🫶 heart hands|🖐️ hand|🤌 pinch|👀 eyes|🧠 brain'],
+    ['❤️', 'Hearts', '❤️ red heart love|🧡 orange|💛 yellow|💚 green|💙 blue|💜 purple|🖤 black|🤍 white|💔 broken|💕 two hearts|💖 sparkle heart|💗 growing|💘 arrow|💝 gift|💯 hundred|🔥 fire|✨ sparkles|⭐ star|🌟 glow|💥 boom|💫 dizzy|🎉 party|🎊 confetti|🎂 cake|🎁 gift'],
+    ['🐶', 'Animals', '🐶 dog|🐱 cat|🐭 mouse|🐰 rabbit|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🐯 tiger|🦁 lion|🐮 cow|🐷 pig|🐸 frog|🐵 monkey|🐔 chicken|🐧 penguin|🐦 bird|🦋 butterfly|🐢 turtle|🐍 snake|🐙 octopus|🐬 dolphin|🐳 whale|🦄 unicorn|🐘 elephant'],
+    ['🍔', 'Food', '🍎 apple|🍌 banana|🍉 watermelon|🍇 grapes|🍓 strawberry|🥭 mango|🍕 pizza|🍔 burger|🍟 fries|🌭 hotdog|🍿 popcorn|🍜 noodles|🍛 curry|🍚 rice|🍪 cookie|🍩 donut|🍫 chocolate|🍦 icecream|☕ coffee|🍵 tea|🥤 drink|🍺 beer|🥪 sandwich|🌮 taco'],
+    ['⚽', 'Activity', '⚽ football|🏀 basketball|🏏 cricket|🎾 tennis|🏸 badminton|🏆 trophy|🥇 gold|🎮 game|🎧 music|🎤 mic|🎬 movie|📚 books|✏️ pencil|💻 laptop|📱 phone|📷 camera|💡 idea|⏰ alarm|📌 pin|🔔 bell|🚀 rocket|✈️ plane|🚗 car|🚌 bus|🏠 home'],
+  ].map(([i, n, s]) => [i, n, s.split('|').map((x) => { const k = x.indexOf(' '); return [x.slice(0, k), x.slice(k + 1)]; })]);
+  const ALLE = CATS.flatMap((c) => c[2]);
+  function emoGrid(cat, q) {
+    const list = q ? ALLE.filter((e) => e[1].includes(q) || e[0] === q) : CATS[cat][2];
+    return list.length ? list.map((e) => `<button type="button" data-e="${e[0]}" title="${esc(e[1])}"><span class="${animOf(e[0])}">${e[0]}</span></button>`).join('') : '<div class="muted small" style="grid-column:1/-1;padding:14px;text-align:center">No match</div>';
+  }
+  const closeTray = () => { const t = $('#tray'); t.classList.add('hidden'); t.innerHTML = ''; };
+  function openTray() {
+    const t = $('#tray'); let cat = 0, q = '';
+    const draw = () => {
+      t.innerHTML = `<div class="esearch"><input id="eq" type="search" placeholder="Search emoji (e.g. love, fire)" value="${esc(q)}"></div><div class="cats">${CATS.map((c, i) => `<button type="button" data-c="${i}" class="${!q && i === cat ? 'on' : ''}" title="${c[1]}">${c[0]}</button>`).join('')}</div><div class="egrid" id="eg">${emoGrid(cat, q)}</div>`;
+      const eq = $('#eq'); if (eq) eq.oninput = () => { q = eq.value.trim().toLowerCase(); $('#eg').innerHTML = emoGrid(cat, q); t.querySelectorAll('.cats button').forEach((b) => b.classList.toggle('on', !q && +b.dataset.c === cat)); };
+    };
+    t.onclick = (e) => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.c != null) { cat = +b.dataset.c; q = ''; draw(); }
+      else if (b.dataset.e) { const tx = $('#tx'); if (tx) { tx.value += b.dataset.e; tx.focus(); tx.oninput && tx.oninput(); } } };
+    t.classList.remove('hidden'); draw();
+  }
+
+  // ---------- composer ----------
+  function renderChips() {
+    const c = $('#chips'); if (!c) return; const parts = [];
+    if (pendFx) parts.push(`<span class="chip">${pendFx === 'letter' ? 'Letter' : 'Rocket'} for next message <button type="button" data-x="fx" aria-label="Remove">✕</button></span>`);
+    if (pendTool) { const t = [], u = { 5: '5 sec', 10: '10 sec', 60: '1 min', 3600: '1 hour', 86400: '1 day', 604800: '7 days' };
+      if (pendTool.view) t.push('vanishes ' + (u[pendTool.view] || pendTool.view + ' sec') + ' after read'); if (pendTool.exp) t.push('deleted after ' + (u[pendTool.exp] || pendTool.exp + ' sec'));
+      if (pendTool.unlock) t.push('opens ' + new Date(pendTool.unlock).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })); if (pendTool.anon) t.push('profile hidden');
+      if (t.length) parts.push(`<span class="chip">${esc(t.join(' · '))} <button type="button" data-x="tool" aria-label="Remove">✕</button></span>`); }
+    c.innerHTML = parts.join('');
+    c.onclick = (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'fx') pendFx = ''; else pendTool = null; renderChips(); };
+  }
+  function renderFooter() {
+    const f = $('#foot');
+    if (peer && isBlocked(peer)) { f.innerHTML = `<div class="blocked">You blocked ${esc(nameOf(peer))}. <button class="link" id="unb">Unblock</button></div>`; $('#unb').onclick = () => guard(async () => { await setPeer(peer, null, false); renderFooter(); }); return; }
+    f.innerHTML = `<div id="chips" class="chips"></div><div class="comp">
+      <div class="pill"><button class="pb" id="emBtn" type="button" aria-label="Emoji and stickers">😊</button><textarea id="tx" rows="1" maxlength="1000" placeholder="Message"></textarea><button class="pb" id="toolBtn" type="button" aria-label="Attach">📎</button></div>
+      <button class="send" id="go" type="button" aria-label="Send">➤</button></div>`;
+    const tx = $('#tx'); tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
+    tx.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+    $('#go').onclick = () => send(); $('#emBtn').onclick = () => { const t = $('#tray'); if (t.classList.contains('hidden')) openTray(); else closeTray(); };
+    $('#toolBtn').onclick = toolsSheet;
+    // long-press the send button for the letter / rocket send styles (only when switched on in settings)
+    { const go = $('#go'); let t = null; const stop = () => { clearTimeout(t); t = null; };
+      go.addEventListener('pointerdown', () => { if (!fxOn()) return; stop(); t = setTimeout(() => { t = null; go.dataset.lp = '1'; funSheet(); }, 550); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, stop));
+      go.addEventListener('click', (e) => { if (go.dataset.lp) { delete go.dataset.lp; e.stopImmediatePropagation(); e.preventDefault(); } }, true); }
+    setupPhrases();
+    renderChips();
+  }
+  // ---------- quick phrases: long-press the message box ----------
+  const PHR_DEF = ["I'm in the canteen", "I'm in class", "I'm at the main building", "I'm at the café", "I'm in the library", "On my way", "Reached college", "Give me 5 minutes"];
+  const myPhrases = () => { try { const a = JSON.parse(LS.get('ph_phrases', '[]')); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+  function closePhrases() { const o = document.getElementById('phr'); if (o) o.remove(); }
+  function phrasePanel() {
+    closePhrases(); const mine = myPhrases(), box = document.createElement('div'); box.className = 'phr'; box.id = 'phr';
+    const row = (t, custom, i) => `<div class="ph"><button class="t" type="button" data-t="${esc(t)}">${esc(t)}</button>${custom ? `<button class="x" type="button" data-d="${i}" aria-label="Delete">✕</button>` : ''}</div>`;
+    box.innerHTML = `<h4>Tap to send</h4>${PHR_DEF.map((t) => row(t, false)).join('')}${mine.length ? `<h4>Your phrases</h4>${mine.map((t, i) => row(t, true, i)).join('')}` : ''}<div class="add"><input id="phn" maxlength="80" placeholder="Type a phrase to save" /><button class="btn small" id="pha" type="button">Save</button></div>`;
+    box.onclick = (e) => { const t = e.target.closest('[data-t]'), d = e.target.closest('[data-d]');
+      if (t) { closePhrases(); return void send({ body: t.dataset.t, emo: null, fx: null }); }
+      if (d) { const a = myPhrases(); a.splice(+d.dataset.d, 1); LS.set('ph_phrases', JSON.stringify(a)); return void phrasePanel(); }
+      if (e.target.closest('#pha')) { const v = box.querySelector('#phn').value.trim(); if (!v) return; const a = myPhrases(); if (!a.includes(v)) a.push(v); LS.set('ph_phrases', JSON.stringify(a.slice(-30))); phrasePanel(); PH.toast('Saved', 'success'); } };
+    $('#foot').appendChild(box);
+    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!box.contains(ev.target) && ev.target.id !== 'tx') { closePhrases(); document.removeEventListener('pointerdown', off); } }), 50);
+  }
+  function setupPhrases() {
+    const tx = $('#tx'); if (!tx) return; let t = null, x0 = 0, y0 = 0;
+    const stop = () => { clearTimeout(t); t = null; };
+    tx.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; stop(); t = setTimeout(() => { t = null; phrasePanel(); }, 550); });
+    tx.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+    ['pointerup', 'pointercancel'].forEach((ev) => tx.addEventListener(ev, stop));
+  }
+  async function send(o) {
+    o = o || {}; const tx = $('#tx'), body = o.body != null ? o.body : (tx ? tx.value.trim() : '');
+    const emo = o.emo !== undefined ? o.emo : null, image = o.image || null, fx = o.fx !== undefined ? o.fx : (pendFx || null);
+    if (!body && !emo && !image) return;
+    if (tx && o.body == null) { tx.value = ''; tx.style.height = 'auto'; }
+    if (o.fx === undefined && pendFx) { pendFx = ''; renderChips(); }
+    closeTray(); trackUse(peer);
+    try { await sendRpc('chat_send', { p_group: G, p_to: peer, p_body: body || null, p_mood: null, p_image: image, p_emo: emo, p_fx: fx }); await poll(); ping(); }
+    catch (e) { PH.toast(e.message, 'error'); if (tx && o.body == null) tx.value = body; }
+  }
+  const sendPhoto = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (/^video\//.test(f.type)) return sendVideo(f);
+    if (!/^image\//.test(f.type)) return PH.toast('Only photos and videos here. Use Document for other files.', 'error');
+    guard(async () => { const gif = f.type === 'image/gif'; if (gif && f.size > 3e6) throw new Error('GIF is too big (max 3 MB)');
+      const blob = gif ? f : await PH.compress(f, 1280, .8), path = `${G}/${ME}/${Date.now()}.${gif ? 'gif' : 'jpg'}`;
+      await PH.upload('chat-media', path, blob, gif ? 'image/gif' : 'image/jpeg'); await send({ image: path, emo: null }); }); };
+  $('#pic').onchange = sendPhoto;
+  function sendVideo(f) {
+    if (f.size > 25e6) return PH.toast('Video is too big (max 25 MB)', 'error');
+    guard(async () => { const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-60), path = `${G}/${ME}/${Date.now()}-${safe}`;
+      PH.toast('Sending video…', 'info'); await PH.upload('chat-files', path, f, f.type || 'video/mp4');
+      await sendRpc('chat_send_file', { p_group: G, p_to: peer, p_kind: 'doc', p_path: path, p_name: f.name.slice(0, 120), p_size: f.size, p_mime: f.type || 'video/mp4', p_dur: null }); await poll(); ping(); });
+  }
+  function toolsSheet() {
+    const s = PH.sheet(`<h2>＋ Share</h2><div class="tgrid"><button data-a="doc"><span>${PH.ICON('doc', 28)}</span>Document</button><button data-a="pic"><span>${PH.ICON('gallery', 28)}</span>Gallery</button>${isG(peer) ? '' : `<button data-a="poll"><span>${PH.ICON('poll', 28)}</span>Poll</button>`}<button data-a="voice"><span>${PH.ICON('mic', 28)}</span>Voice note</button><button data-a="timer"><span>${PH.ICON('clock', 28)}</span>Timers</button>${!peer || isG(peer) ? `<button data-a="hide"><span>${PH.ICON('user', 28)}</span>Hide profile</button><button data-a="men"><span>${PH.ICON('at', 28)}</span>Mention</button>` : ''}</div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; s.close(); const a = b.dataset.a;
+      if (a === 'doc' || a === 'pic') $('#' + a).click(); else if (a === 'poll') pollSheet(); else if (a === 'voice') voiceStart(); else if (a === 'timer') timerSheet(); else if (a === 'hide') hideProfile(); else if (a === 'men') mentionSheet(); };
+  }
+  // ---------- message tools: timers, hide profile, mention ----------
+  function hideProfile() { pendTool = { ...(pendTool || {}), anon: !(pendTool && pendTool.anon) }; if (!pendTool.view && !pendTool.exp && !pendTool.unlock && !pendTool.anon) pendTool = null; renderChips(); PH.toast(pendTool && pendTool.anon ? 'Your next message will hide your profile' : 'Your profile will show again', 'info'); }
+  function timerSheet() {
+    const cur = pendTool || {}, grp = isG(peer);
+    const opts = (key, list) => `<div class="opt" data-k="${key}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${(cur[key] || 0) === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const s = PH.sheet(`<div class="tsh"><h2>Message timers</h2><p class="muted small" style="margin:4px 0 6px">These apply to your next message only.</p>
+      ${grp ? '' : `<h4>Vanishes after it is read</h4>${opts('view', [[0, 'Off'], [10, '10 sec'], [60, '1 min'], [3600, '1 hour'], [86400, '1 day']])}`}
+      <h4>Deleted after it is sent</h4>${opts('exp', [[0, 'Off'], [60, '1 min'], [3600, '1 hour'], [86400, '1 day'], [604800, '7 days']])}
+      <h4>Opens at a set time</h4><div class="muted small" style="margin:2px 0 6px">The message stays locked in the chat until then.</div>
+      <input class="input" type="datetime-local" id="tu" value="${cur.unlock ? new Date(new Date(cur.unlock) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : ''}" style="margin-bottom:14px" />
+      <button class="btn" id="ts" type="button">Done</button></div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('.opt button'); if (!b) return; b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+    s.el.querySelector('#ts').onclick = () => {
+      const pick = (k) => { const o = s.el.querySelector(`.opt[data-k="${k}"] button.on`); return o ? +o.dataset.v || null : null; }, tu = s.el.querySelector('#tu').value;
+      let unlock = null; if (tu) { const d = new Date(tu); if (d - Date.now() < 60000) return PH.toast('Pick a time at least 1 minute from now', 'error'); if (d - Date.now() > 30 * 864e5) return PH.toast('Pick a time within 30 days', 'error'); unlock = d.toISOString(); }
+      const t = { view: grp ? null : pick('view'), exp: pick('exp'), unlock, anon: !!(pendTool && pendTool.anon) };
+      pendTool = t.view || t.exp || t.unlock || t.anon ? t : null; s.close(); renderChips(); };
+  }
+  function mentionSheet() {
+    const ids = isG(peer) ? (CG[peer.slice(2)] ? CG[peer.slice(2)].members : []) : Object.keys(people), list = ids.filter((id) => id !== ME && people[id]).sort((a, b) => people[a].name.localeCompare(people[b].name));
+    if (!list.length) return PH.toast('No one to mention here', 'info');
+    const s = PH.sheet(`<h2>Mention someone</h2><div style="max-height:50vh;overflow:auto;margin-top:8px">${list.map((id) => `<div class="row2" data-id="${id}" style="cursor:pointer">${PH.avatarHtml(people[id].name, people[id].avatar, 38)}<span class="grow"><b>${esc(people[id].name)}</b></span></div>`).join('')}</div>`);
+    PH.fillAvatars(s.el);
+    s.el.onclick = (e) => { const r = e.target.closest('[data-id]'); if (!r) return; const tx = $('#tx'); if (tx) { tx.value = (tx.value + (tx.value && !/\s$/.test(tx.value) ? ' ' : '') + '@' + people[r.dataset.id].name + ' ').slice(0, 1000); tx.focus(); tx.dispatchEvent(new Event('input')); } s.close(); };
+  }
+  function funSheet() {
+    const s = PH.sheet(`<h2>🎬 Fun send</h2><p class="muted small" style="margin:4px 0 10px">Pick how your next message arrives. It applies to one message only.</p><div class="stack"><button class="btn ghost" data-f="letter">📜 Old letter</button><button class="btn ghost" data-f="rocket">🚀 Rocket</button><button class="btn ghost" data-f="">💬 Normal</button></div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; pendFx = b.dataset.f; s.close(); renderChips(); };
+  }
+
+  // ---------- documents ----------
+  $('#doc').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 25e6) return PH.toast('File is too big (max 25 MB)', 'error');
+    if (/\.(exe|bat|apk|msi|sh|js|vbs|scr)$/i.test(f.name)) return PH.toast('This file type is not allowed', 'error');
+    guard(async () => { const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-60), path = `${G}/${ME}/${Date.now()}-${safe}`;
+      PH.toast('Sending…', 'info'); await PH.upload('chat-files', path, f, f.type || 'application/octet-stream');
+      await sendRpc('chat_send_file', { p_group: G, p_to: peer, p_kind: 'doc', p_path: path, p_name: f.name.slice(0, 120), p_size: f.size, p_mime: f.type || null, p_dur: null }); await poll(); ping(); }); };
+
+  // ---------- voice notes ----------
+  let rec = null;
+  async function voiceStart() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) return PH.toast('Voice notes are not supported in this browser', 'error');
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { return PH.toast('Allow the microphone to record', 'error'); }
+    const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const mr = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined), chunks = [], t0 = Date.now(); let tick = null, blob = null, ms = 0;
+    const foot = $('#foot'), keep = foot.innerHTML;
+    const done = () => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); rec = null; };
+    const back = () => { foot.innerHTML = keep; renderFooter(); };
+    foot.innerHTML = `<div class="rec"><span class="dot">●</span><b id="rt">0:00</b><span class="grow"></span><button class="btn ghost small" id="rx" type="button">Cancel</button><button class="btn small" id="rs" type="button">⏹ Stop</button></div>`;
+    tick = setInterval(() => { ms = Date.now() - t0; const r = $('#rt'); if (r) r.textContent = fmtDur(ms); if (ms > 300000) $('#rs') && $('#rs').click(); }, 500);
+    mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+    mr.onstop = () => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); if (!rec) return; blob = new Blob(chunks, { type: mr.mimeType || mt || 'audio/webm' }); const url = URL.createObjectURL(blob);
+      foot.innerHTML = `<div class="rec"><audio controls src="${url}"></audio><button class="btn ghost small" id="rx" type="button">✕</button><button class="btn small" id="rs" type="button">Send</button></div>`;
+      $('#rx').onclick = () => { URL.revokeObjectURL(url); done(); back(); };
+      $('#rs').onclick = () => guard(async () => { PH.setBusy($('#rs'), true, '…'); const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm', path = `${G}/${ME}/${Date.now()}.${ext}`;
+        try { await PH.upload('chat-files', path, blob, blob.type.split(';')[0]); await sendRpc('chat_send_file', { p_group: G, p_to: peer, p_kind: 'voice', p_path: path, p_name: 'Voice note', p_size: blob.size, p_mime: blob.type.split(';')[0], p_dur: ms });
+          URL.revokeObjectURL(url); done(); back(); await poll(); ping(); } catch (e) { PH.setBusy($('#rs'), false); throw e; } }); };
+    rec = mr; mr.start();
+    $('#rx').onclick = () => { rec = null; try { mr.stop(); } catch (_) {} done(); back(); };
+    $('#rs').onclick = () => { try { mr.stop(); } catch (_) {} };
+  }
+  let cur = null;   // the one voice note that is playing
+  async function playVn(box) {
+    const btn = box.querySelector('.vp'), bar = box.querySelector('.vbar i'), tm = box.querySelector('.vt'), total = +box.dataset.dur || 0;
+    if (box._a) { if (box._a.paused) { if (cur && cur !== box._a) cur.pause(); box._a.play(); } else box._a.pause(); return; }
+    btn.textContent = '…'; const u = await PH.signedUrl('chat-files', box.dataset.vp); if (!u) { btn.textContent = '▶'; return PH.toast('Could not load the voice note', 'error'); }
+    const a = box._a = new Audio(u);
+    a.onplay = () => { if (cur && cur !== a) cur.pause(); cur = a; btn.textContent = '⏸'; };
+    a.onpause = () => { btn.textContent = '▶'; };
+    a.ontimeupdate = () => { const d = isFinite(a.duration) && a.duration ? a.duration : total / 1000; if (d) bar.style.width = Math.min(100, (a.currentTime / d) * 100) + '%'; tm.textContent = fmtDur(a.currentTime * 1000); };
+    a.onended = () => { btn.textContent = '▶'; bar.style.width = '0'; tm.textContent = fmtDur(total); };
+    a.play().catch(() => { btn.textContent = '▶'; });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cur) cur.pause(); } else { poll(); refreshBadges(); } });
+
+  // ---------- open a shared file ----------
+  function lightbox(html) { const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = html + '<button class="ib" style="position:absolute;top:max(12px,env(safe-area-inset-top));right:12px" aria-label="Close">✕</button>'; l.onclick = (e) => { if (e.target === l || e.target.closest('button')) { const v = l.querySelector('video'); if (v) v.pause(); l.remove(); } }; document.body.appendChild(l); }
+  function openFile(dc) {
+    guard(async () => {
+      const name = dc.dataset.dn || 'file', u = await PH.signedUrl('chat-files', dc.dataset.dp); if (!u) throw new Error('Could not open the file');
+      if (/\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(name)) return lightbox(`<video src="${u}" controls autoplay playsinline style="max-width:100%;max-height:88%;border-radius:12px"></video>`);
+      if (/\.(jpe?g|png|gif|webp)$/i.test(name)) return lightbox(`<img src="${u}" alt="">`);
+      PH.toast('Downloading…', 'info');
+      const r = await fetch(u); if (!r.ok) throw new Error('Could not download the file');
+      const b = await r.blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000); PH.toast('Saved to Downloads ✓ — open it from your notifications', 'success');
+    });
+  }
+
+  // ---------- polls ----------
+  function pollSheet() {
+    const s = PH.sheet(`<h2>📊 New poll</h2><input id="pq" maxlength="200" placeholder="Ask a question" style="width:100%;margin:8px 0"><div id="po"></div><button class="btn ghost small" id="pa" type="button">＋ Add option</button>
+      <label class="row2" style="gap:10px;margin-top:6px"><input type="checkbox" id="pm" style="width:20px;height:20px"><span>Allow more than one answer</span></label><button class="btn" id="ps" type="button" style="margin-top:8px">Send poll</button>`);
+    const box = s.el.querySelector('#po'), add = () => { if (box.children.length >= 6) return; const i = document.createElement('input'); i.maxLength = 100; i.placeholder = 'Option ' + (box.children.length + 1); i.style.cssText = 'width:100%;margin-bottom:6px'; box.appendChild(i); };
+    add(); add(); s.el.querySelector('#pa').onclick = add;
+    s.el.querySelector('#ps').onclick = () => guard(async () => { const q = s.el.querySelector('#pq').value.trim(), opts = [...box.children].map((i) => i.value.trim()).filter(Boolean);
+      if (!q) throw new Error('Write the question'); if (opts.length < 2) throw new Error('Add at least 2 options');
+      await PH.rpc('poll_create', { p_group: G, p_to: peer, p_question: q, p_options: opts, p_multi: s.el.querySelector('#pm').checked }); s.close(); await poll(); ping(); });
+  }
+  $('#list').addEventListener('click', (e) => {
+    if (sel.size) return;
+    const vn = e.target.closest('.vn'); if (vn) return void playVn(vn);
+    const dc = e.target.closest('.doc'); if (dc) return void openFile(dc);
+    const pl = e.target.closest('.poll[data-poll]'); if (!pl) return; const pid = +pl.dataset.poll, p = POLLS.get(pid); if (!p) return;
+    if (e.target.closest('[data-close]')) return void guard(async () => { await PH.rpc('poll_close', { p_group: G, p_poll: pid }); await loadPolls(); ping(); });
+    if (e.target.closest('[data-who]')) { const nm = (id) => esc(id === ME ? 'You' : nameOf(id)); PH.sheet(`<h2>📊 ${esc(p.question)}</h2>${p.options.map((o) => `<div class="row2" style="flex-direction:column;align-items:flex-start;gap:3px"><b>${esc(o.label)} <span class="muted small">· ${o.n}</span></b><span class="muted small">${o.voters.length ? o.voters.map(nm).join(', ') : 'No votes yet'}</span></div>`).join('')}`); return; }
+    const po = e.target.closest('.po'); if (po && !p.closed) guard(async () => { await PH.rpc('poll_vote', { p_group: G, p_poll: pid, p_option: +po.dataset.o }); await loadPolls(); ping(); });
+  });
+
+  // ---------- members / dm ----------
+  $('#memBtn').onclick = () => {
+    const list = Object.entries(people).filter(([id]) => id !== ME).sort((a, b) => (unread.dm[b[0]] || 0) - (unread.dm[a[0]] || 0) || a[1].name.localeCompare(b[1].name));
+    const rl = { admin: 'Admin', cr1: 'CR', cr2: 'CR' };
+    const gl = Object.values(CG);
+    const s = PH.sheet(`<h2>Class members</h2><div class="row2"><span class="grow"><b>Groups</b><br><span class="muted small">Make your own group with classmates</span></span><button class="btn small" data-newg="1" type="button">＋ Make a group</button></div>${gl.map((g) => `<div class="row2" data-id="g:${g.id}" style="cursor:pointer"><span style="font-size:22px;width:42px;text-align:center">👥</span><div class="grow"><b>${esc(g.name)}</b> <span class="muted small">· ${g.members.length} members</span></div></div>`).join('')}<p class="muted small" style="margin:10px 0 8px">Tap someone to chat one-to-one</p>${list.map(([id, p]) => `<div class="row2" data-id="${id}" style="cursor:pointer">${PH.avatarHtml(p.name, p.avatar, 42)}<div class="grow"><b>${esc(p.name)}</b>${rl[p.role] ? ` <span class="muted small">· ${rl[p.role]}</span>` : ''}${isBlocked(id) ? ' <span class="muted small">· blocked</span>' : ''}</div>${unread.dm[id] ? `<span class="bdg" style="position:static">${unread.dm[id]}</span>` : ''}</div>`).join('') || '<p class="muted">No other members yet.</p>'}`);
+    PH.fillAvatars(s.el); s.el.onclick = (e) => { if (e.target.closest('[data-newg]')) { s.close(); return makeGroupSheet(); } const r = e.target.closest('[data-id]'); if (!r) return; s.close(); guard(() => openChat(r.dataset.id)); };
+  };
+  function groupErr(e) { PH.toast(backendHint(e), 'error'); }
+  function makeGroupSheet(addTo) {
+    const g = addTo ? CG[addTo] : null, have = new Set(g ? g.members : []);
+    const list = Object.entries(people).filter(([id]) => id !== ME && !have.has(id)).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    if (!list.length) return PH.toast('Everyone is already in this group', 'info');
+    const s = PH.sheet(`<h2>${g ? 'Add people' : '👥 New group'}</h2>
+      ${g ? '' : '<input class="input" id="gn" maxlength="40" placeholder="Group name" style="margin-top:10px" />'}
+      <input class="input" id="gq" placeholder="Search classmates" style="margin:10px 0 6px" />
+      <div id="gl" style="max-height:42vh;overflow:auto">${list.map(([id, p]) => `<label class="row2" data-n="${esc(p.name.toLowerCase())}" style="cursor:pointer">${PH.avatarHtml(p.name, p.avatar, 40)}<span class="grow"><b>${esc(p.name)}</b></span><input type="checkbox" class="sw" value="${id}"></label>`).join('')}</div>
+      <div class="muted small" id="gcnt" style="text-align:center;margin:8px 0 2px">0 selected</div>
+      <button class="btn" id="gc" type="button">${g ? 'Add to group' : 'Create group'}</button>`);
+    PH.fillAvatars(s.el);
+    const chosen = () => [...s.el.querySelectorAll('#gl input:checked')].map((i) => i.value);
+    s.el.querySelector('#gl').onchange = () => { s.el.querySelector('#gcnt').textContent = chosen().length + ' selected'; };
+    s.el.querySelector('#gq').oninput = (e) => { const q = e.target.value.trim().toLowerCase(); s.el.querySelectorAll('#gl [data-n]').forEach((r) => (r.style.display = !q || r.dataset.n.includes(q) ? '' : 'none')); };
+    s.el.querySelector('#gc').onclick = async (e) => {
+      const ids = chosen(), name = g ? '' : s.el.querySelector('#gn').value.trim();
+      if (!g && !name) return PH.toast('Type a name for the group', 'error'); if (!ids.length) return PH.toast('Pick at least one classmate', 'error');
+      const btn = e.currentTarget; PH.setBusy(btn, true, '…');
+      try {
+        if (g) { await PH.rpc('cgroup_add_members', { p_gid: addTo, p_members: ids }); await loadGroups(); s.close(); PH.toast('Added', 'success'); await openChat('g:' + addTo, true); }
+        else { const id = await PH.rpc('cgroup_create', { p_group: String(G), p_name: name, p_members: ids }); await loadGroups(); s.close(); await openChat('g:' + id, true); PH.toast('Group created', 'success'); }
+      } catch (err) { PH.setBusy(btn, false); groupErr(err); }
+    };
+  }
+  function groupMenu() {
+    const id = peer.slice(2), g = CG[id]; if (!g) return;
+    const s = PH.sheet(`<h2>👥 ${esc(g.name)}</h2><p class="muted small" style="margin:2px 0 8px">${g.members.length} members</p>
+      <div style="max-height:34vh;overflow:auto">${g.members.map((uid) => `<div class="row2">${PH.avatarHtml(nameOf(uid), people[uid] && people[uid].avatar, 36)}<span class="grow">${uid === ME ? 'You' : esc(nameOf(uid))}${uid === g.owner ? ' <span class="muted small">· creator</span>' : ''}</span></div>`).join('')}</div>
+      <div class="stack" style="margin-top:10px"><button class="btn ghost" id="ga" type="button">＋ Add people</button><button class="btn ghost" id="gs" type="button">⚙️ Chat settings</button><button class="btn ghost" id="gx" type="button" style="color:var(--bad)">Leave group</button></div>`);
+    PH.fillAvatars(s.el);
+    s.el.querySelector('#ga').onclick = () => { s.close(); makeGroupSheet(id); };
+    s.el.querySelector('#gs').onclick = () => { s.close(); settingsSheet(); };
+    s.el.querySelector('#gx').onclick = () => { if (!confirm('Leave this group?')) return; guard(async () => { await PH.rpc('cgroup_leave', { p_gid: id }); s.close(); await loadGroups(); showList(); PH.toast('You left the group', 'success'); }); };
+  }
+  $('#back').onclick = backToList;
+  async function setPeer(id, muted, blocked) { await PH.rpc('chat_set_peer', { p_group: G, p_peer: id, p_muted: muted, p_blocked: blocked }); S.peers[id] = { ...(S.peers[id] || {}), ...(muted != null ? { muted } : {}), ...(blocked != null ? { blocked } : {}) }; }
+  const clearRow = `<div class="row2"><span class="grow">🧹 Clear this chat (only for me)</span><button class="btn small ghost" id="clr" type="button">Clear</button></div><div class="row2"><span class="grow">⚙️ Chat settings</span><button class="btn small ghost" id="stg" type="button">Open</button></div>`;
+  const bindClear = (s) => { const c = s.el.querySelector('#clr'); if (c) c.onclick = () => guard(async () => { await PH.rpc('chat_clear_for_me', { p_group: G, p_peer: peer }); s.close(); await openChat(peer); PH.toast('Chat cleared', 'success'); });
+    s.el.querySelector('#stg').onclick = () => { s.close(); settingsSheet(); }; };
+  $('#menuBtn').onclick = () => { if (isG(peer)) return groupMenu(); if (!peer) { const g = PH.sheet(`<h2>Class chat</h2>${clearRow}`); return bindClear(g); } const pr = S.peers[peer] || {};
+    const s = PH.sheet(`<h2>${esc(nameOf(peer))}</h2>${clearRow}<div class="row2"><span class="grow">🔕 Mute notifications</span><input type="checkbox" class="sw" id="mu" ${pr.muted ? 'checked' : ''}></div>
+      <div class="row2"><span class="grow">🚫 Block this person</span><input type="checkbox" class="sw" id="bl" ${pr.blocked ? 'checked' : ''}></div><p class="muted small">Blocked people cannot message you and you cannot message them. You can unblock any time.</p>`);
+    bindClear(s);
+    s.el.querySelector('#mu').onchange = (e) => guard(() => setPeer(peer, e.target.checked, null));
+    s.el.querySelector('#bl').onchange = (e) => guard(async () => { await setPeer(peer, null, e.target.checked); renderFooter(); }); };
+  const save = async (d) => { await PH.rpc('chat_save_settings', { p_group: G, p_data: d }); Object.assign(S, d); };
+
+  function settingsSheet() {
+    const blocked = Object.entries(S.peers).filter(([, v]) => v.blocked).map(([id]) => id);
+    const others = Object.entries(people).filter(([id]) => id !== ME);
+    const swatch = (key) => key === 'default' ? 'linear-gradient(135deg,color-mix(in srgb,var(--accent) 55%,#000),color-mix(in srgb,var(--accent2) 45%,#000))' : PAL[key];
+    const pal = (which) => `<div class="pal" id="pal-${which}">${Object.keys(PAL).map((k) => `<button type="button" data-k="${k}" data-w="${which}" class="${LS.get('ph_' + which, 'default') === k ? 'on' : ''}" style="background:${swatch(k)}" aria-label="${k}"></button>`).join('')}</div>`;
+    const colRow = (which, label) => `<div class="colrow" data-open="${which}"><span class="sw0" id="cur-${which}" style="background:${swatch(LS.get('ph_' + which, 'default'))}"></span><span class="grow">${label}</span><span class="muted small">Change</span></div>${pal(which)}`;
+    const s = PH.sheet(`<h2>⚙️ Chat settings</h2>
+      <details class="sg" open><summary>Look</summary>
+        ${colRow('bubme', 'My message colour')}${colRow('bubin', 'Other people’s message colour')}
+        <div class="row2"><span class="grow">Chat background<br><span class="muted small" id="bgst">${LS.get('ph_chatbg', '') ? 'Your photo' : 'Guildin logo (default)'}</span></span><button class="btn small ghost" id="bgpick" type="button">Change</button>${LS.get('ph_chatbg', '') ? '<button class="btn small ghost" id="bgx" type="button">Default</button>' : ''}</div>
+        <input type="file" id="bgfile" accept="image/*" class="hidden" />
+      </details>
+      <details class="sg"><summary>Groups</summary>
+        <div class="row2"><span class="grow">Make a group<br><span class="muted small">Pick classmates and give the group a name.</span></span><button class="btn small" id="mkg" type="button">＋ Make</button></div>
+        ${Object.values(CG).map((g) => `<div class="row2" data-gopen="g:${g.id}" style="cursor:pointer"><span class="grow">👥 ${esc(g.name)}</span><span class="muted small">${g.members.length} members</span></div>`).join('')}
+        <div class="row2"><span class="grow">Open my most-used chat first<br><span class="muted small">Skip the list and jump straight into the chat you use most. Off by default.</span></span><input type="checkbox" class="sw" id="fav" ${LS.get('ph_chat_fav_on', '0') === '1' ? 'checked' : ''}></div>
+      </details>
+      <details class="sg"><summary>Emoji and effects</summary>
+        <div class="row2"><span class="grow">Big emoji animation<br><span class="muted small">A large emoji pops in the middle of the screen, then fades. Only on this phone.</span></span><input type="checkbox" class="sw" id="be" ${bigOn() ? 'checked' : ''}></div>
+        <div class="row2"><span class="grow">Letter and rocket send styles<br><span class="muted small">Press and hold the send button to use them.</span></span><input type="checkbox" class="sw" id="fxs" ${fxOn() ? 'checked' : ''}></div>
+      </details>
+      <details class="sg"><summary>Notifications</summary>
+        <div class="row2"><span class="grow">Mute the whole class chat</span><input type="checkbox" class="sw" id="mg" ${S.mute_group ? 'checked' : ''}></div>
+        ${others.length ? `<p class="muted small" style="padding-top:6px">Mute one person (private chats)</p>${others.map(([id, p]) => `<div class="row2"><span class="grow">${esc(p.name)}</span><input type="checkbox" class="sw" data-mu="${id}" ${S.peers[id] && S.peers[id].muted ? 'checked' : ''}></div>`).join('')}` : ''}
+      </details>
+      <details class="sg"><summary>Safety and privacy</summary>
+        ${A.isStaff ? '<div class="row2"><span class="grow">Reported messages</span><button class="btn small ghost" id="rps">Review</button></div>' : ''}
+        <div class="row2"><span class="grow">Privacy policy</span><button class="btn small ghost" id="pp">Read</button></div>
+        ${blocked.length ? `<b class="small" style="display:block;margin-top:8px">Blocked</b>${blocked.map((id) => `<div class="row2"><span class="grow">${esc(nameOf(id))}</span><button class="btn small ghost" data-ub="${id}">Unblock</button></div>`).join('')}` : ''}
+      </details>`);
+    s.el.querySelector('#mkg').onclick = () => { s.close(); makeGroupSheet(); };
+    s.el.querySelectorAll('[data-gopen]').forEach((r) => (r.onclick = () => { s.close(); guard(() => openChat(r.dataset.gopen)); }));
+    s.el.querySelector('#fav').onchange = (e) => LS.set('ph_chat_fav_on', e.target.checked ? '1' : '0');
+    s.el.querySelector('#be').onchange = (e) => LS.set('ph_bigemo', e.target.checked ? '1' : '0');
+    s.el.querySelector('#fxs').onchange = (e) => { LS.set('ph_fx', e.target.checked ? '1' : '0'); if (!e.target.checked) { pendFx = ''; renderChips(); } };
+    s.el.querySelector('#mg').onchange = (e) => guard(() => save({ mute_group: e.target.checked }));
+    s.el.querySelector('#pp').onclick = () => policySheet(false);
+    const rp = s.el.querySelector('#rps'); if (rp) rp.onclick = () => { s.close(); guard(reportsSheet); };
+    // colours: tap the row to show every colour, tap a colour to pick it
+    s.el.querySelectorAll('[data-open]').forEach((r) => (r.onclick = () => s.el.querySelector('#pal-' + r.dataset.open).classList.toggle('on')));
+    s.el.querySelectorAll('.pal button').forEach((b) => (b.onclick = () => { LS.set('ph_' + b.dataset.w, b.dataset.k); applyLook();
+      s.el.querySelectorAll(`#pal-${b.dataset.w} button`).forEach((x) => x.classList.toggle('on', x === b)); s.el.querySelector('#cur-' + b.dataset.w).style.background = swatch(b.dataset.k); s.el.querySelector('#pal-' + b.dataset.w).classList.remove('on'); }));
+    // background photo
+    const bf = s.el.querySelector('#bgfile'); s.el.querySelector('#bgpick').onclick = () => bf.click();
+    bf.onchange = () => { const f = bf.files[0]; bf.value = ''; if (!f) return; guard(async () => { const blob = await PH.compress(f, 1000, .7), url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+      try { localStorage.setItem('ph_chatbg', url); } catch (_) { throw new Error('Could not save that photo. Try a smaller one.'); } applyLook(); s.close(); settingsSheet(); }); };
+    const bx = s.el.querySelector('#bgx'); if (bx) bx.onclick = () => { LS.set('ph_chatbg', ''); applyLook(); s.close(); settingsSheet(); };
+    s.el.querySelectorAll('[data-mu]').forEach((c) => (c.onchange = () => guard(() => setPeer(c.dataset.mu, c.checked, null))));
+    s.el.onclick = (e) => { const b = e.target.closest('[data-ub]'); if (b) guard(async () => { await setPeer(b.dataset.ub, null, false); b.closest('.row2').remove(); renderFooter(); }); };
+  }
+
+  // ---------- privacy policy (must accept to use chat) ----------
+  const POLICY_V = 1;
+  const POLICY = `<ul style="padding-left:18px;margin:8px 0;line-height:1.6;font-size:13.5px">
+    <li><b>Who sees what:</b> class messages are visible to everyone in your class group. One-to-one messages are visible only to you and that person.</li>
+    <li><b>Files:</b> photos, documents (max 10 MB), voice notes and polls can be shared. Videos (up to 25 MB) can be shared, and Instagram / YouTube links show as normal links. Do not share anyone's private photos without permission.</li>
+    <li><b>Storage:</b> messages and photos are stored securely in your class's private space and are deleted automatically after 60 days. Photos are visible only to class members.</li>
+    <li><b>Safety:</b> be respectful. No bullying, hate, threats or adult content. You can mute or block anyone. You can report any message. The admin and class representatives review only the reported message, and they cannot read your other one-to-one chats. You can delete your account any time from Profile.</li>
+    <li><b>Your control:</b> you can switch animations off, mute the group, block people and change your face at any time.</li>
+    <li><b>No selling of data:</b> Guildin does not sell your chat data or show ads from it.</li></ul>`;
+  function policySheet(must) {
+    return new Promise((resolve) => {
+      const s = PH.sheet(`<h2>🔒 Chat privacy policy</h2><p class="muted small">Please read before you chat.</p>${POLICY}
+        ${must ? '<label class="row2" style="gap:10px;cursor:pointer"><input type="checkbox" id="ok" style="width:20px;height:20px"><span>I have read and I accept the privacy policy</span></label><div class="stack" style="margin-top:8px"><button class="btn" id="acc" disabled>Accept & continue</button><button class="btn ghost" id="dec">Not now</button></div>' : '<button class="btn" id="cls" style="margin-top:8px">Close</button>'}`);
+      if (!must) { s.el.querySelector('#cls').onclick = () => { s.close(); resolve(true); }; return; }
+      s.root.onclick = null; const ok = s.el.querySelector('#ok'), acc = s.el.querySelector('#acc');
+      ok.onchange = () => (acc.disabled = !ok.checked);
+      acc.onclick = () => guard(async () => { await save({ policy_version: POLICY_V }); s.close(); resolve(true); });
+      s.el.querySelector('#dec').onclick = () => { s.close(); location.href = 'home.html'; };
+    });
+  }
+
+  // ---------- start ----------
+  if ((S.policy_version || 0) < POLICY_V) await policySheet(true);
+  await loadGroups();
+  { const fav = favChat(); if (fav) await openChat(fav, true); else showList(); }
+  setInterval(() => { if (!document.hidden) poll(); }, 25000);   // slow safety net only; Realtime pings do the fast work
+  setInterval(refreshBadges, 40000); setInterval(loadFaces, 120000);
+  loadAlerts(); setInterval(() => { if (!document.hidden) loadAlerts(); }, 60000);
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

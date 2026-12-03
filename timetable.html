@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Update timetable</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; } .days::-webkit-scrollbar { display: none; }
+    .days .chip { flex: none; padding: 8px 14px; } .days .chip i { font-style: normal; margin-left: 6px; font-size: 11px; opacity: .8; }
+    .ttspin { font-size: 40px; animation: ttp 1.2s ease-in-out infinite; } @keyframes ttp { 50% { transform: scale(1.25) rotate(15deg); } }
+    .ttd { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; } .ttd:first-child { border-top: 0; } .ttd b { display: inline-block; width: 38px; }
+    .ttd span { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.07); font-size: 12px; }
+    .slot { display: grid; grid-template-columns: 1fr 1fr 34px; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.04); }
+    .slot .subj { grid-column: 1 / 3; } .slot .x { grid-row: 1 / 3; grid-column: 3; align-self: center; width: 34px; height: 34px; border-radius: 10px; border: 0; cursor: pointer; background: rgba(255,93,115,.15); color: var(--bad); }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body>
+<main class="app stack" style="padding:16px 16px 90px">
+  <header class="row between"><a href="home.html" class="muted" style="text-decoration:none;font-weight:700">← Home</a><b>Update timetable</b><span></span></header>
+  <p class="muted small">Upload a photo of the new timetable. Guildin reads it for you. Everyone's attendance history stays safe.</p>
+
+  <div id="ttUpload" class="stack">
+    <button class="btn" id="ttCam" type="button">📸 Take a photo</button>
+    <button class="btn ghost" id="ttGal" type="button">🖼️ Choose from gallery</button>
+    <button class="link small" id="ttManual" type="button">Edit the current timetable by hand</button>
+  </div>
+  <input type="file" id="ttFileCam" accept="image/*" capture="environment" class="hidden" />
+  <input type="file" id="ttFileGal" accept="image/*" class="hidden" />
+  <div id="ttBusy" class="card hidden" style="text-align:center"><div class="ttspin">✨</div><b>Reading the timetable…</b><div class="muted small">About 10–20 seconds</div></div>
+  <div id="ttReview" class="stack hidden">
+    <img id="ttThumb" alt="Timetable" style="width:100%;max-height:150px;object-fit:cover;border-radius:14px;border:1px solid var(--line)" />
+    <div class="card"><b>Here is what we found</b><div class="muted small" style="margin:2px 0 8px">Check it. If something is wrong, tap “Fix something”.</div><div id="ttSummary"></div><div id="ttNotes" class="muted small" style="margin-top:8px"></div></div>
+    <div class="row"><button class="btn ghost small" id="ttRetry" type="button">📸 Different photo</button><button class="btn ghost small" id="ttFix" type="button">✏️ Fix something</button></div>
+  </div>
+  <div id="ttEdit" class="stack hidden">
+    <div class="days" id="dayTabs"></div><div id="slotList" class="stack"></div>
+    <div class="row"><button class="btn ghost small" id="addSlot" type="button">+ Add class</button><button class="btn ghost small" id="copyPrev" type="button">Copy previous day</button></div>
+    <datalist id="subjList"></datalist>
+  </div>
+  <div id="warn" class="card hidden small" style="border-color:var(--warn)">⚠️ Changing the timetable changes how many classes are counted for every student from the semester start. Do this when a new timetable begins.</div>
+  <button class="btn hidden" id="saveBtn" type="button">✅ Save timetable for the whole class</button>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  const c = await PH.context(true), G = c.group.id, $ = (s) => document.querySelector(s), esc = PH.esc;
+  if (!['admin', 'cr1', 'cr2'].includes(c.role)) { document.querySelector('main').innerHTML = '<p style="padding:30px;text-align:center">Only the class admin and CRs can change the timetable.</p><a class="btn" href="home.html" style="display:block;text-align:center">Back</a>'; return; }
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], tt = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }; let day = 1;
+  const t5 = (x) => String(x).slice(0, 5);
+  const { data: cur } = await PH.db.from('timetable_slots').select('day_of_week,start_time,end_time,subjects(name)').eq('group_id', G);
+  (cur || []).forEach((r) => { if (tt[r.day_of_week]) tt[r.day_of_week].push({ s: t5(r.start_time), e: t5(r.end_time), sub: r.subjects.name }); });
+  Object.values(tt).forEach((a) => a.sort((x, y) => x.s.localeCompare(y.s)));
+  const allSubjects = () => [...new Set(Object.values(tt).flat().map((r) => r.sub.trim()).filter(Boolean))];
+
+  const VIEW = { upload: ['ttUpload'], busy: ['ttBusy'], review: ['ttReview', 'warn', 'saveBtn'], edit: ['ttEdit', 'warn', 'saveBtn'] };
+  const ttView = (v) => ['ttUpload', 'ttBusy', 'ttReview', 'ttEdit', 'warn', 'saveBtn'].forEach((id) => $('#' + id).classList.toggle('hidden', !VIEW[v].includes(id)));
+  function renderTT() {
+    $('#dayTabs').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip ${i + 1 === day ? 'on' : ''}" data-d="${i + 1}">${d}<i>${tt[i + 1].filter((r) => r.sub.trim()).length || ''}</i></button>`).join('');
+    $('#dayTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { day = +b.dataset.d; renderTT(); }));
+    $('#subjList').innerHTML = allSubjects().map((s) => `<option value="${esc(s)}">`).join('');
+    const rows = tt[day];
+    $('#slotList').innerHTML = rows.length ? rows.map((r, i) => `<div class="slot" data-i="${i}"><input class="input" type="time" data-k="s" value="${r.s}" /><input class="input" type="time" data-k="e" value="${r.e}" /><input class="input subj" list="subjList" data-k="sub" placeholder="Subject" maxlength="60" value="${esc(r.sub)}" /><button class="x" type="button" aria-label="Remove">✕</button></div>`).join('') : `<div class="card muted small" style="text-align:center">No classes on ${DAYS[day - 1]}.</div>`;
+    $('#slotList').querySelectorAll('.slot').forEach((el) => { const i = +el.dataset.i;
+      el.querySelectorAll('input').forEach((inp) => (inp.oninput = () => { tt[day][i][inp.dataset.k] = inp.value; }));
+      el.querySelector('.x').onclick = () => { tt[day].splice(i, 1); renderTT(); }; });
+  }
+  $('#addSlot').onclick = () => { const last = tt[day][tt[day].length - 1]; tt[day].push({ s: last ? last.e : '09:30', e: '', sub: '' }); renderTT(); };
+  $('#copyPrev').onclick = () => { if (day === 1) return PH.toast('There is no previous day for Monday', 'info'); tt[day] = tt[day - 1].map((r) => ({ ...r })); renderTT(); };
+  function summary() { $('#ttSummary').innerHTML = DAYS.map((d, i) => { const r = tt[i + 1].filter((x) => x.sub.trim()); return `<div class="ttd"><b>${d}</b>${r.length ? r.map((x) => `<span>${x.s}–${x.e} ${esc(x.sub)}</span>`).join('') : '<span class="muted">no classes</span>'}</div>`; }).join(''); }
+  const b64 = (blob) => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = () => rej(new Error('Could not read the photo')); f.readAsDataURL(blob); });
+  async function readPhoto(file) {
+    if (!file) return; if (!/^image\//.test(file.type)) return PH.toast('Please choose a photo', 'error');
+    ttView('busy');
+    try {
+      const blob = await PH.compressForAI(file, 200); $('#ttThumb').src = URL.createObjectURL(blob);
+      const { data, error } = await PH.db.functions.invoke('parse-timetable', { body: { image: await b64(blob) } });
+      let msg = data && data.error; if (!msg && error) { try { msg = (await error.context.json()).error; } catch (_) { msg = error.message; } }
+      if (msg) throw new Error(msg);
+      for (let d = 1; d <= 6; d++) tt[d] = (data.days[String(d)] || []).map((r) => ({ s: r.start, e: r.end, sub: r.subject }));
+      summary(); $('#ttNotes').textContent = data.notes ? 'Note: ' + data.notes : ''; ttView('review');
+    } catch (err) { PH.toast(err.message, 'error'); ttView('upload'); }
+  }
+  $('#ttCam').onclick = () => $('#ttFileCam').click(); $('#ttGal').onclick = () => $('#ttFileGal').click();
+  ['ttFileCam', 'ttFileGal'].forEach((id) => ($('#' + id).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; readPhoto(f); }));
+  $('#ttRetry').onclick = () => ttView('upload'); $('#ttFix').onclick = () => { ttView('edit'); renderTT(); }; $('#ttManual').onclick = () => { ttView('edit'); renderTT(); };
+
+  function payload() {
+    const out = [];
+    for (let d = 1; d <= 6; d++) {
+      const rows = tt[d].filter((r) => r.sub.trim()).map((r) => ({ ...r, sub: r.sub.trim() }));
+      for (const r of rows) { if (!r.s || !r.e) throw new Error(`${DAYS[d - 1]}: fill start and end time for ${r.sub}`); if (r.e <= r.s) throw new Error(`${DAYS[d - 1]}: end time must be after start time (${r.sub})`); }
+      rows.sort((a, b) => a.s.localeCompare(b.s));
+      for (let i = 1; i < rows.length; i++) { if (rows[i].s < rows[i - 1].e) throw new Error(`${DAYS[d - 1]}: ${rows[i - 1].sub} and ${rows[i].sub} overlap`); if (rows[i].s === rows[i - 1].s) throw new Error(`${DAYS[d - 1]}: two classes start at ${rows[i].s}`); }
+      rows.forEach((r) => out.push({ day: d, start: r.s, end: r.e, subject: r.sub }));
+    }
+    if (!out.length) throw new Error('The timetable cannot be empty'); return out;
+  }
+  $('#saveBtn').onclick = () => {
+    let p; try { p = payload(); } catch (e) { if ($('#ttEdit').classList.contains('hidden')) { ttView('edit'); renderTT(); } return PH.toast(e.message, 'error'); }
+    const finish = (msg) => { PH.toast(msg, 'success'); setTimeout(() => (location.href = 'home.html'), 900); };
+    const q = PH.sheet(`<h2>Is the semester changing?</h2><p class="muted small" style="margin:6px 0 14px">Is this timetable for a <b>new semester</b>, or are you only correcting the current timetable?</p>
+      <div class="stack"><button class="btn" id="semYes" type="button">Yes, a new semester is starting</button><button class="btn ghost" id="semNo" type="button">No, only changing the timetable</button></div>`);
+    q.el.querySelector('#semNo').onclick = async (e) => {
+      PH.setBusy(e.currentTarget, true, 'Saving…');
+      try { const r = await PH.rpc('update_timetable', { p_group: G, p_timetable: p }); q.close(); finish(`Saved ✓ (${r.added} new, ${r.removed} removed)`); }
+      catch (err) { PH.toast(err.message, 'error'); PH.setBusy(e.currentTarget, false); }
+    };
+    q.el.querySelector('#semYes').onclick = () => {
+      q.close(); const today = PH.todayISO();
+      const n = PH.sheet(`<h2>When do the classes start?</h2><p class="muted small" style="margin:6px 0 10px">Everyone's attendance will be calculated fresh from this day. The old semester's percentages are saved in each student's record.</p>
+        <label class="field"><span>Classes start on (date)</span><input class="input" type="date" id="nsStart" value="${today}" /></label>
+        <label class="field" style="margin-top:8px"><span>Semester end date (optional, can be added later)</span><input class="input" type="date" id="nsEnd" /></label>
+        <button class="btn" id="nsGo" type="button" style="margin-top:14px">Start new semester</button>`);
+      n.el.querySelector('#nsGo').onclick = async (e) => {
+        const st = n.el.querySelector('#nsStart').value, en = n.el.querySelector('#nsEnd').value || null;
+        if (!st) return PH.toast('Pick the day the classes start', 'error');
+        if (!confirm('Start the new semester from ' + PH.fmtDate(st, { day: 'numeric', month: 'long', year: 'numeric' }) + '? This cannot be undone.')) return;
+        PH.setBusy(e.currentTarget, true, 'Starting…');
+        try { await PH.rpc('start_new_semester', { p_group: G, p_start: st, p_end: en, p_timetable: p }); PH.clearCtx(); n.close(); finish('New semester started ✓'); }
+        catch (err) { PH.toast(err.message, 'error'); PH.setBusy(e.currentTarget, false); }
+      };
+    };
+  };
+  ttView('upload');
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

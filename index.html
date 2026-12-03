@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <title>Guildin</title>
+  <link rel="stylesheet" href="shared.css" />
+</head>
+<body class="theme-attendance">
+  <!-- Start-up screen: Guildin logo + loading animation. It stays until the app knows where to go,
+       so there are no intro slides and no login page flashing by. -->
+  <div class="ph-boot" id="phBoot">
+    <div class="bt">
+      <div class="lg"><i></i><img src="logo.png" alt="Guildin" /></div>
+      <b>Guildin</b>
+      <div class="dots"><s></s><s></s><s></s></div>
+      <p id="phBootMsg">Please wait…</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="core.js"></script>
+  <script>
+    (async () => {
+      const msg = document.getElementById('phBootMsg'), t0 = Date.now();
+      const say = (t) => { msg.textContent = t; };
+      const retryOnline = () => { say('Waiting for internet…'); window.addEventListener('online', () => location.reload(), { once: true }); };
+      const go = async (url) => { const wait = 700 - (Date.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); try { sessionStorage.setItem('ph_booted', '1'); } catch (_) {} location.replace(url); };
+
+      // the library did not load (usually: no internet yet)
+      if (!window.PH || !PH.db) { if (!navigator.onLine) return retryOnline(); say('Please wait…'); return setTimeout(() => location.reload(), 3500); }
+
+      let session = null;
+      try { session = (await PH.db.auth.getSession()).data.session; } catch (_) {}
+      if (!session) { if (!navigator.onLine && PH.hasStoredLogin()) return retryOnline(); return go('register.html'); }
+
+      const open = async () => {
+        let ctx; try { ctx = await PH.context(true); } catch (_) { ctx = PH.lastCtx(); }
+        if (!ctx) { if (!navigator.onLine) return retryOnline(); say('Connecting…'); return setTimeout(open, 3000); }
+        go(ctx.group ? 'home.html' : 'register.html');
+      };
+      open();
+    })();
+  </script>
+  <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

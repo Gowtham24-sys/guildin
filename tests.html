@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Tests</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .tcard { padding: 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); display: grid; gap: 10px; position: relative; overflow: hidden; }
+    .tcard::after { content: ''; position: absolute; width: 100px; height: 100px; border-radius: 50%; right: -30px; top: -30px; background: var(--accent); opacity: .22; filter: blur(12px); }
+    .tcard .meta { font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+    .st { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 99px; }
+    .st.live { background: rgba(34,211,154,.18); color: var(--good); } .st.closed { background: rgba(255,255,255,.1); color: var(--muted); }
+    .st.generating { background: rgba(255,181,71,.18); color: var(--warn); } .st.failed { background: rgba(255,93,115,.18); color: var(--bad); }
+    .st.done { background: rgba(124,108,255,.2); color: #b3a9ff; }
+    .qz { position: fixed; inset: 0; z-index: 110; background: var(--bg); overflow: auto; padding: max(14px, env(safe-area-inset-top)) 16px 24px; }
+    .qz .in { max-width: 480px; margin: 0 auto; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 800; padding: 7px 14px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
+    .timer.low { color: var(--bad); border-color: var(--bad); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .6; } }
+    .prog { height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; margin: 12px 0 18px; }
+    .prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .3s; }
+    .opt { text-align: left; font: inherit; font-size: 15px; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; width: 100%; transition: all .15s; display: flex; gap: 12px; align-items: flex-start; }
+    .opt b { width: 26px; height: 26px; border-radius: 9px; background: rgba(255,255,255,.1); display: grid; place-items: center; flex: none; font-size: 13px; }
+    .opt.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+    .opt.sel b { background: var(--accent); }
+    .opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+    .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+    .score { text-align: center; padding: 26px 16px; }
+    .score .n { font-size: 54px; font-weight: 800; line-height: 1; }
+    .rv { padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); display: grid; gap: 8px; }
+    .expl { font-size: 13px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    .lb { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+    .lb:first-of-type { border-top: 0; }
+    .papers img { width: 100%; border-radius: 14px; margin-bottom: 10px; }
+    .thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .thumbs img { width: 70px; height: 70px; border-radius: 12px; object-fit: cover; }
+    .big-timer { font-size: 38px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+    .bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-tests">
+<main class="app">
+  <header style="padding:6px 2px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px"><div><h1>Tests</h1><div class="muted small">Weekly class tests & exam-time practice</div></div></header>
+  <div class="stack">
+    <div class="seg" id="tabs"><button class="on" data-t="weekly">🧠 Weekly tests</button><button data-t="pyq">📄 Paper practice</button></div>
+    <div id="view"><div class="skeleton" style="height:180px"></div></div>
+    <div id="aikBanner"></div>
+    <div class="ad-slot" data-slot="tests_bottom"></div>
+  </div>
+</main>
+<button class="btn hidden" id="fab" style="position:fixed;right:16px;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));width:auto;padding:14px 20px;z-index:40" type="button">＋ New test</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="ads.js"></script>
+<script src="aikeys.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  PH.nav('tests'); PHAds.mount(); AIK.banner(document.getElementById('aikBanner'));
+  { const _t = PH.toast; PH.toast = (m, t) => { const x = /PLAN_REQUIRED:(\w+)/.exec(m || ''); if (x) { return AIK.paywall(x[1]); } return _t(m, t); }; }
+  const G = A.group.id, ME = A.user.id, esc = PH.esc, db = PH.db, $ = (s) => document.querySelector(s);
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  let tab = 'weekly', subjects = [];
+  subjects = (await db.from('subjects').select('id,name').eq('group_id', G).order('position')).data || [];
+  const fmt = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const mmss = (ms) => { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
+  const invoke = async (fn, body) => {
+    let byok = false;   // tests made with the student's own key: send the key (only for this call; the server never stores it)
+    try { if (fn === 'generate-quiz') byok = !!(await db.from('quizzes').select('byok').eq('id', body.quiz_id).single()).data?.byok;
+      else if (fn === 'evaluate-paper') byok = !!(await db.from('pyq_attempts').select('byok').eq('id', body.attempt_id).single()).data?.byok; } catch (_) {}
+    const { data, error } = await db.functions.invoke(fn, { body, headers: byok ? AIK.headers() : {} });
+    if (error) { let m = error.message; try { const j = await error.context.json(); if (j.error) m = j.error; } catch (_) {} throw new Error(m.includes('Failed to send') || m.includes('not found') ? 'The AI function is not deployed yet. Deploy it from the Supabase functions folder, then try again.' : m); }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  };
+
+  document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  function draw() { tab === 'weekly' ? drawWeekly() : drawPyq(); $('#fab').classList.toggle('hidden', !(tab === 'pyq' || A.isStaff)); $('#fab').textContent = tab === 'pyq' ? '＋ Upload paper' : '＋ New test'; }
+  $('#fab').onclick = () => (tab === 'pyq' ? uploadPaper() : createQuiz());
+
+  // ====================== WEEKLY (AI QUIZ) ======================
+  async function drawWeekly() {
+    const [q, a] = await Promise.all([db.from('quizzes').select('*, subjects(name)').eq('group_id', G).order('created_at', { ascending: false }), db.from('quiz_attempts').select('quiz_id,submitted_at,score,total').eq('user_id', ME)]);
+    if (q.error) return PH.toast(q.error.message, 'error');
+    const mine = Object.fromEntries((a.data || []).map((x) => [x.quiz_id, x]));
+    const list = q.data || [];
+    $('#view').innerHTML = list.length ? `<div class="stack">${list.map((z) => {
+      const at = mine[z.id], done = at && at.submitted_at, closed = z.status === 'closed' || (z.closes_at && new Date(z.closes_at) < new Date());
+      let st = z.status; if (z.status === 'live' && closed) st = 'closed';
+      let btn = '';
+      if (done) btn = `<button class="btn ghost" data-act="review" data-id="${z.id}">View review & leaderboard</button>`;
+      else if (st === 'live') btn = `<button class="btn" data-act="start" data-id="${z.id}">${at ? 'Resume test' : 'Start test'}</button>`;
+      else if (st === 'closed') btn = '<div class="muted small">This test is closed.</div>';
+      else if (A.isStaff && (st === 'generating' || st === 'failed')) btn = `<button class="btn ghost" data-act="gen" data-id="${z.id}">${st === 'failed' ? 'Retry generating' : 'Generate questions'}</button>`;
+      else btn = '<div class="muted small">Questions are being prepared…</div>';
+      return `<div class="tcard fade-in"><div class="row between"><b style="font-size:17px">${esc(z.title)}</b><span class="st ${done ? 'done' : st}">${done ? `${at.score}/${at.total}` : st}</span></div>
+        <div class="meta"><span>📘 ${esc(z.subjects.name)}</span><span>${z.num_questions} questions</span><span>⏱ ${z.duration_minutes} min</span><span>${fmt(z.created_at)}</span>${z.closes_at ? `<span>🔒 closes ${esc(new Date(z.closes_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</span>` : ''}</div>${btn}${A.isStaff && st !== 'closed' ? `<button class="link" data-act="edit" data-id="${z.id}" data-d="${z.duration_minutes}" data-c="${z.closes_at || ''}" style="justify-self:start;font-size:12.5px">✏️ Change time / duration</button>` : ''}</div>`; }).join('')}</div>`
+      : `<div class="card empty muted"><div class="em">🧠</div>No tests yet.${A.isStaff ? ' Tap “New test” to make one from your syllabus or notes.' : ' Your CR will conduct one soon.'}</div>`;
+    $('#view').onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; const id = +b.dataset.id;
+      if (b.dataset.act === 'edit') { const loc = b.dataset.c ? new Date(new Date(b.dataset.c).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+        const sh = PH.sheet(`<h2>Change time</h2><div class="stack" style="margin-top:12px"><label class="field"><span>Duration (minutes)</span><input class="input" id="eD" type="number" min="5" max="180" value="${+b.dataset.d}" /></label><label class="field"><span>Closes at (optional)</span><input class="input" id="eC" type="datetime-local" value="${loc}" /></label><button class="btn" id="eGo">Save</button></div>`);
+        sh.el.querySelector('#eGo').onclick = () => guard(async () => { const c = sh.el.querySelector('#eC').value; await PH.rpc('update_quiz', { p_quiz: id, p_duration: +sh.el.querySelector('#eD').value, p_closes_at: c ? new Date(c).toISOString() : null }); sh.close(); PH.toast('Updated ✓', 'success'); drawWeekly(); }); return; }
+      if (b.dataset.act === 'start') confirmStart(id); if (b.dataset.act === 'review') guard(() => showReview(id)); if (b.dataset.act === 'gen') guard(async () => { PH.setBusy(b, true, 'Generating… (up to a minute)'); try { await invoke('generate-quiz', { quiz_id: id }); PH.toast('Test is ready!', 'success'); } finally { drawWeekly(); } }); };
+  }
+
+  function confirmStart(id) {
+    const s = PH.sheet(`<h2>Ready to start?</h2><ul class="muted" style="margin:10px 0 16px;padding-left:18px;line-height:1.7"><li>You can take this test <b>only once</b>.</li><li>The timer starts now and keeps running if you leave.</li><li>Answers and explanations appear after you submit.</li></ul><button class="btn" id="go">Start now</button>`);
+    s.el.querySelector('#go').onclick = () => guard(async () => { PH.setBusy(s.el.querySelector('#go'), true, 'Starting…'); const d = await PH.rpc('start_quiz', { p_quiz: id }); s.close(); runQuiz(id, d); });
+  }
+
+  function runQuiz(quizId, d) {
+    const qs = d.questions, ans = {}; let i = 0, done = false;
+    const ov = document.createElement('div'); ov.className = 'qz'; document.body.appendChild(ov); PHAds.bar('quiz_play', ov);
+    const deadline = new Date(d.deadline).getTime();
+    const submit = async (auto) => {
+      if (done) return; done = true; clearInterval(tm);
+      ov.querySelector('.in').innerHTML = '<div class="card empty muted">Submitting your answers…</div>';
+      try { const r = await PH.rpc('submit_quiz', { p_quiz: quizId, p_answers: ans }); ov.remove(); showResult(quizId, r, auto); }
+      catch (e) { PH.toast(e.message, 'error'); ov.remove(); drawWeekly(); }
+    };
+    const render = () => {
+      const q = qs[i], left = deadline - Date.now();
+      ov.innerHTML = `<div class="in stack"><div class="row between"><span class="muted small">Question ${i + 1} / ${qs.length}</span><span class="timer ${left < 60000 ? 'low' : ''}" id="tm">${mmss(left)}</span></div>
+        <div class="prog"><i style="width:${((i + 1) / qs.length) * 100}%"></i></div>
+        <h2 style="line-height:1.35">${esc(q.question)}</h2>
+        <div class="stack" style="margin-top:6px">${q.options.map((o, k) => `<button class="opt ${ans[q.id] === k ? 'sel' : ''}" data-k="${k}"><b>${String.fromCharCode(65 + k)}</b><span>${esc(o)}</span></button>`).join('')}</div>
+        <div class="row" style="margin-top:12px"><button class="btn ghost" id="pv" ${i === 0 ? 'disabled' : ''}>Back</button>${i < qs.length - 1 ? '<button class="btn" id="nx">Next</button>' : '<button class="btn" id="sb">Submit</button>'}</div>
+        <p class="muted small" style="text-align:center">${Object.keys(ans).length} of ${qs.length} answered</p></div>`;
+      ov.querySelectorAll('.opt').forEach((b) => (b.onclick = () => { ans[q.id] = +b.dataset.k; render(); }));
+      const pv = ov.querySelector('#pv'), nx = ov.querySelector('#nx'), sb = ov.querySelector('#sb');
+      pv.onclick = () => { i--; render(); }; if (nx) nx.onclick = () => { i++; render(); };
+      if (sb) sb.onclick = () => { const un = qs.length - Object.keys(ans).length; if (!un || confirm(`${un} question(s) unanswered. Submit anyway?`)) submit(false); };
+    };
+    const tm = setInterval(() => { const l = deadline - Date.now(); const el = ov.querySelector('#tm'); if (el) { el.textContent = mmss(l); el.classList.toggle('low', l < 60000); } if (l <= 0) { PH.toast("Time's up! Submitting…", 'info'); submit(true); } }, 500);
+    render();
+  }
+
+  function reviewHtml(r) {
+    return r.review.map((q, n) => `<div class="rv"><b>${n + 1}. ${esc(q.question)}</b>
+      ${q.options.map((o, k) => `<div class="opt ${k === q.correct_index ? 'right' : k === q.selected ? 'wrong' : ''}"><b>${String.fromCharCode(65 + k)}</b><span>${esc(o)}</span></div>`).join('')}
+      ${q.selected == null ? '<div class="muted small">Not answered</div>' : ''}${q.explanation ? `<div class="expl">💡 ${esc(q.explanation)}</div>` : ''}</div>`).join('');
+  }
+  async function leaderboardHtml(quizId) {
+    try { const l = await PH.rpc('quiz_leaderboard', { p_quiz: quizId });
+      return `<div class="card"><h3 style="margin-bottom:6px">🏆 Top performers</h3>${l.map((x) => `<div class="lb"><span style="font-size:22px">${['🥇','🥈','🥉'][x.rank - 1]}</span>${PH.avatarHtml(x.user.name, x.user.avatar_path, 38)}<b class="grow">${esc(x.user.name)}</b><b>${x.score}/${x.total}</b></div>`).join('') || '<p class="muted small">No scores yet.</p>'}</div>`; }
+    catch (_) { return ''; }
+  }
+  async function showResult(quizId, r, auto) {
+    const pct = r.total ? Math.round((r.score / r.total) * 100) : 0;
+    const ov = document.createElement('div'); ov.className = 'qz'; document.body.appendChild(ov);
+    ov.innerHTML = `<div class="in stack"><div class="card score fade-in"><div class="muted small">${r.late ? 'Submitted after time — not scored' : 'Your score'}</div><div class="n grad-text">${r.score}/${r.total}</div><div class="muted">${pct}% ${pct >= 80 ? '🌟 Excellent!' : pct >= 50 ? '👍 Good effort' : '💪 Keep practising'}</div></div>
+      <div id="lbx"></div><h2>Review</h2><div class="stack">${reviewHtml(r)}</div><button class="btn" id="cl">Done</button></div>`;
+    ov.querySelector('#cl').onclick = () => { ov.remove(); drawWeekly(); };
+    ov.querySelector('#lbx').innerHTML = await leaderboardHtml(quizId); PH.fillAvatars(ov);
+  }
+  async function showReview(quizId) { const r = await PH.rpc('quiz_review', { p_quiz: quizId }); showResult(quizId, { ...r, late: false }); }
+
+  // ---------- staff: create AI test ----------
+  function createQuiz() {
+    const s = PH.sheet(`<h2>Create a test</h2><p class="muted small" style="margin:4px 0 12px">Upload the syllabus or notes (PDF, photos, or text). AI writes the questions.</p><div class="stack">
+      <select class="input" id="qS">${subjects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <input class="input" id="qT" maxlength="100" placeholder="Test title (e.g. Week 5 – Unit 2)" />
+      <label class="field"><span>Number of questions: <b id="qNv">20</b></span><input class="range" id="qN" type="range" min="10" max="50" value="20" style="width:100%;accent-color:var(--accent)" /></label>
+      <label class="field"><span>Duration (minutes)</span><input class="input" id="qD" type="number" min="5" max="180" value="30" /></label>
+      <label class="field"><span>Closes at (optional)</span><input class="input" id="qC" type="datetime-local" /></label>
+      <label class="btn ghost" for="qF" style="margin-top:14px">📎 Choose syllabus / notes files</label><input id="qF" type="file" multiple accept=".pdf,.txt,image/*" hidden /><div class="muted small" id="qFl">No files chosen (up to 10)</div>
+      <button class="btn" id="qGo">Create & generate</button></div>`);
+    const q = (x) => s.el.querySelector(x); let files = [];
+    q('#qN').oninput = (e) => (q('#qNv').textContent = e.target.value);
+    q('#qF').onchange = (e) => { files = [...e.target.files].slice(0, 10); q('#qFl').textContent = files.length ? files.map((f) => f.name).join(', ') : 'No files chosen (up to 10)'; };
+    q('#qGo').onclick = () => guard(async () => {
+      const title = q('#qT').value.trim(); if (!title) return PH.toast('Add a title', 'error'); if (!files.length) return PH.toast('Choose at least one file', 'error');
+      const btn = q('#qGo'); PH.setBusy(btn, true, 'Uploading…');
+      try {
+        const paths = [];
+        for (let k = 0; k < files.length; k++) {
+          const f = files[k]; const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-60);
+          const blob = f.type.startsWith('image/') ? await PH.compress(f, 1800, 0.85) : f;
+          paths.push(await PH.upload('test-sources', `${G}/${Date.now()}-${k}-${safe}`, blob, f.type.startsWith('image/') ? 'image/jpeg' : f.type || 'application/pdf'));
+        }
+        const closes = q('#qC').value ? new Date(q('#qC').value).toISOString() : null;
+        const qa = { p_group: G, p_subject: +q('#qS').value, p_title: title, p_num: +q('#qN').value, p_duration: +q('#qD').value, p_source_paths: paths, p_closes_at: closes };
+        let id; try { id = await PH.rpc('create_quiz', qa); } catch (e) { if (/PLAN_REQUIRED/.test(e.message) && AIK.has()) id = await PH.rpc('create_quiz', { ...qa, p_byok: true }); else throw e; }
+        s.close(); PH.toast('Generating questions… this can take a minute', 'info'); drawWeekly();
+        await invoke('generate-quiz', { quiz_id: id }); PH.toast('Test is ready! 🎉', 'success'); drawWeekly();
+      } catch (e) { PH.toast(e.message, 'error'); drawWeekly(); } finally { PH.setBusy(btn, false); }
+    });
+  }
+
+  // ====================== PYQ PRACTICE ======================
+  async function drawPyq() {
+    const [p, a] = await Promise.all([db.from('pyq_papers').select('*, subjects(name)').eq('group_id', G).order('created_at', { ascending: false }), db.from('pyq_attempts').select('*').eq('user_id', ME)]);
+    if (p.error) return PH.toast(p.error.message, 'error');
+    const mine = Object.fromEntries((a.data || []).map((x) => [x.paper_id, x])); const list = p.data || [];
+    $('#view').innerHTML = list.length ? `<div class="stack">${list.map((z) => {
+      const at = mine[z.id]; let btn = `<button class="btn" data-act="attend" data-id="${z.id}">Attend test</button>`, tag = '';
+      if (at) {
+        if (at.status === 'writing') { btn = `<button class="btn" data-act="attend" data-id="${z.id}">Continue</button>`; tag = '<span class="st generating">In progress</span>'; }
+        else if (at.status === 'evaluated') { btn = `<button class="btn ghost" data-act="result" data-id="${at.id}">View result</button>`; tag = `<span class="st done">${at.awarded_marks}/${at.max_marks}</span>`; }
+        else if (at.status === 'failed') { btn = `<button class="btn ghost" data-act="retry" data-id="${at.id}">Retry evaluation</button>`; tag = '<span class="st failed">Failed</span>'; }
+        else { btn = `<button class="btn ghost" data-act="wait" data-id="${at.id}">Check evaluation</button>`; tag = '<span class="st generating">Evaluating</span>'; }
+      }
+      return `<div class="tcard fade-in"><div class="row between"><b style="font-size:17px">${esc(z.title)}</b>${tag}</div><div class="meta"><span>📘 ${esc(z.subjects.name)}</span>${z.exam_name ? `<span>${esc(z.exam_name)}</span>` : ''}<span>⏱ ${z.duration_minutes} min</span><span>${z.max_marks} marks</span></div>${btn}</div>`; }).join('')}</div>`
+      : '<div class="card empty muted"><div class="em">📄</div>No question papers yet. Upload a previous question paper with “＋ Upload paper” so the class can practise.</div>';
+    $('#view').onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; const id = +b.dataset.id, act = b.dataset.act;
+      if (act === 'attend') guard(() => attendPaper(id)); if (act === 'result') guard(() => showEval(id)); if (act === 'wait') guard(() => waitEval(id)); if (act === 'retry') guard(async () => { PH.toast('Evaluating again…', 'info'); await invoke('evaluate-paper', { attempt_id: id }); showEval(id); }); };
+  }
+
+  function uploadPaper() {
+    let files = [];
+    const s = PH.sheet(`<h2>Upload question paper</h2><div class="stack" style="margin-top:12px">
+      <select class="input" id="pS">${subjects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <input class="input" id="pT" maxlength="100" placeholder="Title (e.g. 2024 Mid-1 Paper)" />
+      <input class="input" id="pE" maxlength="60" placeholder="Exam name (optional)" />
+      <div class="grid2"><label class="field"><span>Time (minutes)</span><input class="input" id="pD" type="number" min="10" max="300" value="60" /></label><label class="field"><span>Total marks</span><input class="input" id="pM" type="number" min="1" max="500" value="50" /></label></div>
+      <label class="btn ghost" for="pF">📷 Add photos of the paper</label><input id="pF" type="file" multiple accept="image/*" hidden /><div class="thumbs" id="pTh"></div>
+      <button class="btn" id="pGo">Upload</button></div>`);
+    const q = (x) => s.el.querySelector(x);
+    q('#pF').onchange = async (e) => { for (const f of e.target.files) { if (files.length >= 10) break; try { const b = await PH.compress(f, 1600, 0.8); files.push(b); const im = document.createElement('img'); im.src = URL.createObjectURL(b); q('#pTh').appendChild(im); } catch (err) { PH.toast(err.message, 'error'); } } e.target.value = ''; };
+    q('#pGo').onclick = () => guard(async () => {
+      const title = q('#pT').value.trim(); if (!title) return PH.toast('Add a title', 'error'); if (!files.length) return PH.toast('Add at least one photo', 'error');
+      PH.setBusy(q('#pGo'), true, 'Uploading…');
+      try {
+        const paths = []; for (let k = 0; k < files.length; k++) paths.push(await PH.upload('pyq-papers', `${G}/${Date.now()}-${k}.jpg`, files[k], 'image/jpeg'));
+        const r = await db.from('pyq_papers').insert({ group_id: G, subject_id: +q('#pS').value, title, exam_name: q('#pE').value.trim() || null, duration_minutes: +q('#pD').value, max_marks: +q('#pM').value, paper_paths: paths });
+        if (r.error) throw r.error; s.close(); PH.toast('Paper uploaded ✓', 'success'); drawPyq();
+      } finally { PH.setBusy(q('#pGo'), false); }
+    });
+  }
+
+  async function attendPaper(paperId) {
+    const { data: paper } = await db.from('pyq_papers').select('*').eq('id', paperId).single();
+    const at = await PH.rpc('start_pyq', { p_paper: paperId });
+    if (at.status !== 'writing') return drawPyq();
+    const deadline = new Date(at.deadline_at).getTime();
+    const ov = document.createElement('div'); ov.className = 'qz'; document.body.appendChild(ov); PHAds.bar('pyq_play', ov);
+    const urls = await Promise.all(at.paper_paths.map((p) => PH.signedUrl('pyq-papers', p)));
+    let phase = Date.now() < deadline ? 'write' : 'upload'; let files = []; let tm;
+    const render = () => {
+      if (phase === 'write') {
+        ov.innerHTML = `<div class="in stack"><div class="row between"><b>${esc(paper.title)}</b><button class="link" id="x">Leave</button></div>
+          <div class="card" style="text-align:center"><div class="muted small">Time left — write your answers on paper</div><div class="big-timer" id="bt">${mmss(deadline - Date.now())}</div></div>
+          <div class="papers">${urls.map((u) => (u ? `<img src="${u}" alt="Question paper" />` : '')).join('')}</div>
+          <button class="btn ghost" id="fin">I'm finished</button></div>`;
+        ov.querySelector('#x').onclick = () => { clearInterval(tm); ov.remove(); drawPyq(); };
+        ov.querySelector('#fin').onclick = () => { if (confirm('Finish now and upload your answers?')) { phase = 'upload'; clearInterval(tm); render(); } };
+      } else {
+        ov.innerHTML = `<div class="in stack"><h2>${Date.now() >= deadline ? "⏰ Time's up!" : 'Upload your answers'}</h2><p class="muted small">Take clear photos of every page of your handwritten answers, in order. You have 30 minutes after time ends to upload.</p>
+          <div class="row"><label class="btn ghost small" for="cam">📷 Camera</label><label class="btn ghost small" for="gal">🖼 Gallery</label></div>
+          <input id="cam" type="file" accept="image/*" capture="environment" hidden /><input id="gal" type="file" multiple accept="image/*" hidden />
+          <div class="thumbs" id="th"></div><button class="btn" id="sub">Submit for AI evaluation</button><button class="back" id="x">Later</button></div>`;
+        const add = async (e) => { for (const f of e.target.files) { if (files.length >= 15) break; try { const b = await PH.compress(f, 1600, 0.8); files.push(b); const im = document.createElement('img'); im.src = URL.createObjectURL(b); ov.querySelector('#th').appendChild(im); } catch (err) { PH.toast(err.message, 'error'); } } e.target.value = ''; };
+        ov.querySelector('#cam').onchange = add; ov.querySelector('#gal').onchange = add;
+        ov.querySelector('#x').onclick = () => { ov.remove(); drawPyq(); };
+        ov.querySelector('#sub').onclick = () => guard(async () => {
+          if (!files.length) return PH.toast('Add at least one photo', 'error');
+          const btn = ov.querySelector('#sub'); PH.setBusy(btn, true, 'Uploading…');
+          try {
+            const paths = []; for (let k = 0; k < files.length; k++) paths.push(await PH.upload('pyq-answers', `${ME}/${at.attempt_id}/${k}.jpg`, files[k], 'image/jpeg'));
+            try { await PH.rpc('submit_pyq_answers', { p_attempt: at.attempt_id, p_paths: paths }); }
+            catch (e) { if (/PLAN_REQUIRED/.test(e.message) && AIK.has()) await PH.rpc('submit_pyq_answers', { p_attempt: at.attempt_id, p_paths: paths, p_byok: true }); else throw e; }
+            ov.remove(); await waitEval(at.attempt_id, true);
+          } catch (e) { PH.setBusy(btn, false); throw e; }
+        });
+      }
+    };
+    render();
+    if (phase === 'write') tm = setInterval(() => { const l = deadline - Date.now(); const t = ov.querySelector('#bt'); if (t) t.textContent = mmss(l); if (l <= 0) { clearInterval(tm); phase = 'upload'; PH.toast("Time's up!", 'info'); render(); } }, 500);
+  }
+
+  // kick off / wait for AI evaluation
+  async function waitEval(attemptId, kick) {
+    const ov = document.createElement('div'); ov.className = 'qz'; document.body.appendChild(ov);
+    ov.innerHTML = '<div class="in stack"><div class="card empty"><div class="em">🤖</div><b>AI is checking your answers…</b><p class="muted small" style="margin-top:6px">This can take up to a minute. You can leave this screen — the result will be waiting in the list.</p></div><button class="btn ghost" id="x">Back to list</button></div>';
+    ov.querySelector('#x').onclick = () => { ov.remove(); drawPyq(); };
+    try {
+      if (kick) invoke('evaluate-paper', { attempt_id: attemptId }).catch((e) => PH.toast(e.message, 'error'));
+      for (let n = 0; n < 45; n++) {
+        const { data } = await db.from('pyq_attempts').select('status').eq('id', attemptId).single();
+        if (data && data.status === 'evaluated') { ov.remove(); return showEval(attemptId); }
+        if (data && data.status === 'failed') { ov.remove(); PH.toast('Evaluation failed. Tap “Retry evaluation”.', 'error'); return drawPyq(); }
+        if (!document.body.contains(ov)) return; await new Promise((r) => setTimeout(r, 4000));
+      }
+    } catch (e) { PH.toast(e.message, 'error'); }
+  }
+  async function showEval(attemptId) {
+    const { data } = await db.from('pyq_attempts').select('*, pyq_papers(title)').eq('id', attemptId).single();
+    if (!data || data.status !== 'evaluated') return waitEval(attemptId);
+    const ev = data.evaluation || {}, qs = Array.isArray(ev) ? ev : ev.questions || [], pct = Math.round((data.awarded_marks / data.max_marks) * 100) || 0;
+    const ov = document.createElement('div'); ov.className = 'qz'; document.body.appendChild(ov);
+    ov.innerHTML = `<div class="in stack"><div class="card score fade-in"><div class="muted small">${esc(data.pyq_papers ? data.pyq_papers.title : 'Your result')}</div><div class="n grad-text">${data.awarded_marks}/${data.max_marks}</div><div class="muted">${pct}% · AI-suggested marks</div>
+      ${ev.summary ? `<p class="small" style="margin-top:10px">${esc(ev.summary)}</p>` : ''}</div>
+      <h2>Question-wise</h2><div class="stack">${qs.map((x) => `<div class="rv"><div class="row between"><b>${esc(x.question)}</b><span class="st done">${x.marks}/${x.out_of}</span></div><div class="bar"><i style="width:${x.out_of ? (x.marks / x.out_of) * 100 : 0}%"></i></div>${x.mistakes ? `<div class="expl">🔎 ${esc(x.mistakes)}</div>` : '<div class="muted small">No mistakes found ✓</div>'}</div>`).join('') || '<div class="muted">No breakdown available.</div>'}</div>
+      <p class="muted small" style="text-align:center">AI marking is an estimate. Always confirm with your faculty.</p><button class="btn" id="cl">Done</button></div>`;
+    ov.querySelector('#cl').onclick = () => { ov.remove(); drawPyq(); };
+  }
+
+  draw();
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

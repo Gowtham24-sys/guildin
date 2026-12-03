@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Profile</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .hero { text-align: center; padding: 22px 16px; display: grid; justify-items: center; gap: 6px; }
+    .hero .ring { position: relative; } .hero .avatar { --s: 104px; font-size: 36px; border-width: 3px; }
+    .hero .cam { position: absolute; right: -2px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; color: #111; font-size: 17px; cursor: pointer; display: grid; place-items: center; }
+    .info { display: grid; gap: 0; }
+    .info .ir { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .info .ir:first-child { border-top: 0; } .info .ir span:first-child { color: var(--muted); } .info .ir span:last-child { font-weight: 700; text-align: right; word-break: break-word; }
+    .plc { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); } .plc:first-of-type { border-top: 0; }
+    .plc .ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 20px; background: linear-gradient(135deg, var(--accent), var(--accent2)); flex: none; }
+    .plc .rk { margin-left: auto; text-align: right; } .plc .rk b { font-size: 20px; }
+    .mem { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .mem:first-of-type { border-top: 0; }
+    .role { font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.1); text-transform: uppercase; }
+    .role.admin { background: linear-gradient(135deg, var(--accent), var(--accent2)); } .role.cr1, .role.cr2 { background: rgba(255,181,71,.25); color: var(--warn); }
+    .sw { position: relative; width: 50px; height: 30px; flex: none; } .sw input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 2; }
+    .sw i { position: absolute; inset: 0; border-radius: 99px; background: rgba(255,255,255,.15); transition: .2s; }
+    .sw i::after { content: ''; position: absolute; width: 24px; height: 24px; border-radius: 50%; background: #fff; left: 3px; top: 3px; transition: .2s; }
+    .sw input:checked + i { background: var(--good); } .sw input:checked + i::after { left: 23px; }
+    .bk { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); font-size: 20px; cursor: pointer; margin: 0 0 8px; padding: 0; font-family: inherit; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-home">
+<main class="app">
+  <header class="row between" style="padding:6px 2px 14px"><a href="home.html" class="muted" style="text-decoration:none;font-weight:700">← Home</a><div class="row" style="gap:14px"><button class="btn small" id="marksBtn" type="button">📊 My marks</button><button class="link" id="logout" style="font-size:13px">Log out</button><button class="link" id="delAcc" style="font-size:13px;color:var(--bad)">Delete account</button></div></header>
+  <div class="stack" id="root"><div class="skeleton" style="height:220px"></div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(async () => {
+  let A = await PH.requireAuth(); if (!A) return;
+  PH.nav('home');
+  try { const c = await PH.context(true); A = { ...A, ctx: c, role: c.role, isStaff: ['admin', 'cr1', 'cr2'].includes(c.role), isAdmin: c.role === 'admin', group: c.group }; } catch (_) {}
+  const G = A.group.id, ME = A.user.id, esc = PH.esc, db = PH.db, $ = (s) => document.querySelector(s);
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const sheet = (html) => { const s = PH.sheet(html); const b = document.createElement('button'); b.className = 'bk'; b.type = 'button'; b.setAttribute('aria-label', 'Back'); b.textContent = '←'; b.onclick = s.close; const h = s.el.querySelector('.handle'); s.el.insertBefore(b, h ? h.nextSibling : s.el.firstChild); return s; };
+  $('#logout').onclick = () => { const s = sheet(`<h2>Log out?</h2><p class="muted" style="margin:8px 0 16px;line-height:1.5">Do you definitely want to log out?</p><div class="stack"><button class="btn ghost" id="lgNo" type="button">Cancel</button><button class="btn" id="lgYes" type="button" style="background:var(--bad)">Log out</button></div>`);
+    s.el.querySelector('#lgNo').onclick = () => s.close(); s.el.querySelector('#lgYes').onclick = (e) => { PH.setBusy(e.currentTarget, true, 'Logging out…'); PH.logout(); }; };
+  $('#delAcc').onclick = () => { const s0 = sheet(`<h2>Delete your account?</h2><p class="muted" style="margin:8px 0 16px;line-height:1.5">Do you really want to delete your account? Everything will be removed and this cannot be undone.</p><div class="stack"><button class="btn ghost" id="d0n" type="button">Cancel</button><button class="btn" id="d0y" type="button" style="background:var(--bad)">Continue</button></div>`);
+    s0.el.querySelector('#d0n').onclick = s0.close; s0.el.querySelector('#d0y').onclick = () => { s0.close(); delStep2(); }; };
+  const delStep2 = () => { const s = sheet(`<h2>🗑️ Delete my account</h2><p class="muted small" style="margin:6px 0 10px">This permanently deletes your profile, attendance, marks, chat, files and login. It cannot be undone. If you are the class admin and others are still in the class, give the admin role to someone else first.</p><label class="field"><span>Type DELETE to confirm</span><input class="input" id="dc" autocomplete="off" /></label><button class="btn" id="dgo" style="margin-top:12px;background:var(--bad)">Delete permanently</button>`);
+    s.el.querySelector('#dgo').onclick = (e) => { if (s.el.querySelector('#dc').value.trim() !== 'DELETE') return PH.toast('Type DELETE to confirm', 'error'); PH.setBusy(e.currentTarget, true, 'Deleting…');
+      PH.rpc('delete_my_account').then(async () => { await db.auth.signOut(); PH.clearCtx(); location.replace('register.html'); }).catch((err) => { PH.toast(err.message, 'error'); PH.setBusy(e.currentTarget, false); }); }; };
+  let p = A.ctx.profile;
+
+  const [members, plc] = await Promise.all([PH.rpc('group_members_public', { p_group: G }), PH.rpc('my_placements', { p_group: G }).catch(() => null)]);
+  const ROLE = { admin: 'Admin', cr1: 'CR 1', cr2: 'CR 2', student: 'Student' };
+  const GN = { hand_cricket: ['🏏', 'Hand Cricket'], hangman: ['🪢', 'Hangman'], sos: ['✍️', 'SOS'], bingo: ['🎱', 'Bingo'], tic_tac_toe: ['❌', 'Tic-Tac-Toe'], connect_four: ['🔴', 'Connect Four'], chess: ['♞', 'Chess'], uno: ['🃏', 'Uno'], dots_boxes: ['🔲', 'Dots & Boxes'] };
+  const rk = (r, unit) => (r && r.rank != null ? `<b>#${r.rank}</b><div class="muted small">of ${r.total}${unit && r.score != null ? ' · ' + r.score + unit : ''}</div>` : '<div class="muted small">No data yet</div>');
+
+  // admin / CR1 / CR2: reminder to add the semester end date (the next semester needs fresh attendance)
+  let semLater = false;
+  function semBanner() {
+    if (!A.isStaff || semLater) return '';
+    const end = A.group.semester_end_date, over = end && end < PH.todayISO();
+    if (end && !over) return '';
+    return over
+      ? `<div class="card fade-in" id="semBox" style="border-color:var(--warn)"><b>📅 Semester end date has passed</b><p class="muted small" style="margin:4px 0 10px">Has the next semester started? Change the timetable and choose “new semester” so attendance is calculated fresh.</p><div class="row" style="gap:8px"><a class="btn small" href="timetable.html">Update timetable</a><button class="btn ghost small" id="semLater" type="button">Later</button></div></div>`
+      : `<div class="card fade-in" id="semBox" style="border-color:var(--warn)"><b>📅 Add the semester end date</b><p class="muted small" style="margin:4px 0 10px">Because when the next semester starts we have to calculate the new attendance percentage.</p><label class="field"><span>Semester end date</span><input class="input" type="date" id="semEnd" min="${A.group.college_start_date || ''}" /></label><div class="row" style="gap:8px;margin-top:10px"><button class="btn small" id="semSave" type="button">Save</button><button class="btn ghost small" id="semLater" type="button">Later</button></div></div>`;
+  }
+  function bindSem() {
+    const l = $('#semLater'); if (l) l.onclick = () => { semLater = true; $('#semBox').remove(); };
+    const sv = $('#semSave'); if (sv) sv.onclick = () => guard(async () => { const d = $('#semEnd').value; if (!d) throw new Error('Pick the semester end date'); PH.setBusy(sv, true, 'Saving…');
+      try { await PH.rpc('set_semester_end', { p_group: G, p_end: d }); A.group.semester_end_date = d; PH.clearCtx(); $('#semBox').remove(); PH.toast('Saved ✓', 'success'); } catch (e) { PH.setBusy(sv, false); throw e; } });
+  }
+
+  // CR re-election: quiet and blurred until the CRs have served a month; then open for 2 days only
+  let rs = null;
+  const dShort = (iso) => PH.fmtDate(String(iso).slice(0, 10), { day: 'numeric', month: 'short' });
+  function reel() {
+    if (!rs) return '';
+    if (rs.can) return `<button class="btn ghost small" id="el" type="button" style="align-self:start">🗳️ Restart CR election</button>${rs.closes_at ? `<div class="muted small">Open until ${esc(dShort(rs.closes_at))}</div>` : ''}`;
+    if (rs.reason === 'not_finished') return '';
+    return `<div><button class="btn ghost small" type="button" disabled style="filter:blur(3px);opacity:.45;pointer-events:none;align-self:start">🗳️ Restart CR election</button></div><div class="muted small">🔒 Opens ${rs.opens_at ? 'on ' + esc(dShort(rs.opens_at)) : 'after one month'} (1 month after the CRs are elected)</div>`;
+  }
+
+  function draw() {
+    $('#root').innerHTML = `${semBanner()}
+      <div class="card hero fade-in"><div class="ring">${PH.avatarHtml(p.full_name, p.avatar_path, 104)}<button class="cam" id="camBtn" type="button">📷</button></div>
+        <input id="pic" type="file" accept="image/*" hidden /><h1 style="margin-top:6px">${esc(p.full_name)}</h1>${p.nickname ? `<div class="muted">“${esc(p.nickname)}”</div>` : ''}
+        <div class="row" style="gap:6px"><span class="role ${A.role}">${ROLE[A.role]}</span><span class="muted small">· ${esc(A.group.name)}</span></div></div>
+      <div class="card info"><div class="ir"><span>Name</span><span>${esc(p.full_name)}</span></div><div class="ir"><span>Group</span><span>${esc(A.group.name)}</span></div>
+        <div class="ir"><span>Date of birth</span><span>${p.dob ? esc(PH.fmtDate(p.dob, { day: 'numeric', month: 'long', year: 'numeric' })) : '—'}</span></div>
+        <div class="ir"><span>Email</span><span>${esc(p.email || A.user.email || '—')}</span></div>
+        <button class="btn ghost small" id="edit" style="margin-top:10px;align-self:start">Edit details</button></div>
+      <div class="card"><div class="row"><div class="grow"><b>Announce my birthday</b><div class="muted small">Show my photo and a wish board to the class on my birthday</div></div>
+        <label class="sw"><input type="checkbox" id="bd" ${p.birthday_consent !== false ? 'checked' : ''}/><i></i></label></div></div>
+      <div class="card"><h2 style="margin-bottom:4px">🏅 Placements</h2><p class="muted small" style="margin-bottom:6px">Where you stand in your class</p>
+        ${plc ? `<div class="plc"><div class="ic">📅</div><div><b>Attendance</b><div class="muted small">Overall percentage</div></div><div class="rk">${rk(plc.attendance, '%')}</div></div>
+        <div class="plc"><div class="ic">❤️</div><div><b>Likes & GK answers</b><div class="muted small">Community activity</div></div><div class="rk">${rk(plc.engagement, ' pts')}</div></div>
+        <div class="plc"><div class="ic">🧠</div><div><b>Test performance</b><div class="muted small">Weekly test average</div></div><div class="rk">${rk(plc.tests, '%')}</div></div>
+        <div class="plc"><div class="ic">🎮</div><div class="grow"><b>Relax zone</b><div class="muted small">Rank in each game</div></div></div>
+        ${Object.entries(GN).map(([k, [em, n]]) => { const r = plc.games && plc.games[k]; return `<div class="plc" style="padding-left:54px"><span>${em} ${n}</span><div class="rk">${r ? `<b>#${r.rank}</b><div class="muted small">${r.wins} wins</div>` : '<span class="muted small">—</span>'}</div></div>`; }).join('')}` : '<div class="muted small">Placements will appear here.</div>'}</div>
+      ${A.isStaff && A.group.invite_code ? `<div class="card"><div class="muted small">Invite code</div><div style="font-size:26px;font-weight:800;letter-spacing:6px;margin:4px 0">${esc(A.group.invite_code)}</div><div class="row"><button class="btn ghost small" id="cp">Copy</button><button class="btn small" id="sh">Share on WhatsApp</button></div></div>` : ''}
+      ${A.isStaff ? `<div class="card stack"><h3>Admin tools</h3>${A.isAdmin ? '<button class="btn ghost" id="set">⚙️ Group settings</button>' : ''}<button class="btn ghost" id="rmMem">🚪 Remove members</button>${A.isAdmin ? reel() : ''}</div>` : ''}
+      <div class="card"><div class="row"><div class="grow"><b>Notifications</b><div class="muted small" id="npState">Phone alerts for messages, games, tests and notices</div></div><input type="checkbox" class="sw" id="npSw"></div></div>
+      <div class="card"><h2 style="margin-bottom:6px">👥 Class (${members.length})</h2>${members.map((m) => `<div class="mem">${PH.avatarHtml(m.nickname || m.full_name, m.avatar_path, 38)}<b class="grow">${esc(m.nickname || m.full_name)}${m.user_id === ME ? ' <span class="muted small">(you)</span>' : ''}</b><span class="role ${m.role}">${ROLE[m.role]}</span></div>`).join('')}</div>
+      ${A.isAdmin ? '' : '<button class="btn ghost danger" id="leave" style="color:var(--bad)">Leave group</button>'}`;
+    PH.fillAvatars($('#root')); bindSem(); bind();
+  }
+  function removeSheet() {
+    const list = () => members.filter((m) => m.user_id !== ME && m.role !== 'admin' && (A.isAdmin || m.role === 'student'));
+    const s = sheet('<h2>Remove members</h2><p class="muted small" style="margin:4px 0 10px">Tap Remove to take someone out of the class.</p><div id="rml" style="max-height:60vh;overflow:auto"></div>'), box = s.el.querySelector('#rml');
+    const paint = () => { const l = list(); box.innerHTML = l.length ? l.map((m) => `<div class="mem">${PH.avatarHtml(m.nickname || m.full_name, m.avatar_path, 38)}<b class="grow">${esc(m.nickname || m.full_name)}</b><span class="role ${m.role}">${ROLE[m.role]}</span><button class="btn ghost small" data-id="${m.user_id}" style="color:var(--bad)">Remove</button></div>`).join('') : '<p class="muted small">No one to remove.</p>'; PH.fillAvatars(box); };
+    paint();
+    box.onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; const m = members.find((x) => x.user_id === b.dataset.id); if (!m) return;
+      const c = sheet(`<h2>Remove ${esc(m.nickname || m.full_name)}?</h2><p class="muted" style="margin:8px 0 16px;line-height:1.5">They will be taken out of the class and lose access to it. Are you sure?</p><div class="stack"><button class="btn ghost" id="rn" type="button">Cancel</button><button class="btn" id="ry" type="button" style="background:var(--bad)">Yes, remove</button></div>`);
+      c.el.querySelector('#rn').onclick = c.close;
+      c.el.querySelector('#ry').onclick = (ev) => { PH.setBusy(ev.currentTarget, true, 'Removing…'); PH.rpc('admin_remove_member', { p_group: G, p_user: m.user_id }).then(() => { const i = members.indexOf(m); if (i >= 0) members.splice(i, 1); c.close(); paint(); draw(); PH.toast('Removed ✓', 'success'); }).catch((err) => { PH.toast(err.message, 'error'); PH.setBusy(ev.currentTarget, false); }); }; };
+  }
+  function bind() {
+    $('#camBtn').onclick = () => $('#pic').click();
+    { const sw = $('#npSw'), st = $('#npState'); if (sw) {
+      const on = () => 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('ph_notif_off') !== '1';
+      const show = () => { sw.checked = on(); st.textContent = !('Notification' in window) ? 'This phone or browser does not support notifications' : Notification.permission === 'denied' ? 'Blocked in your phone settings. Allow notifications for Guildin there.' : on() ? 'On: you get alerts for messages, games, tests and notices' : 'Off: you will not get phone alerts'; }; show();
+      sw.onchange = () => guard(async () => {
+        if (!sw.checked) { localStorage.setItem('ph_notif_off', '1'); try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { try { await PH.rpc('push_remove_subscription', { p_endpoint: sub.endpoint }); } catch (_) {} await sub.unsubscribe(); } } catch (_) {} PH.toast('Notifications are off', 'success'); show(); return; }
+        localStorage.removeItem('ph_notif_off'); let perm = Notification.permission; if (perm === 'default') perm = await Notification.requestPermission();
+        if (perm !== 'granted') { PH.toast('Allow notifications in your phone settings first', 'info'); show(); return; }
+        const ok = window.PHNotify ? await PHNotify.subscribe() : false; PH.toast(ok ? 'Notifications are on' : 'Allowed, but push setup is not finished yet', ok ? 'success' : 'info'); show(); });
+    } }
+    $('#pic').onchange = (e) => guard(async () => { const f = e.target.files[0]; if (!f) return; const blob = await PH.cropPhoto(f); if (!blob) return; const path = `${ME}/avatar.jpg`;
+      const up = await db.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      const r = await db.from('profiles').update({ avatar_path: path }).eq('id', ME); if (r.error) throw r.error; p.avatar_path = path + '?v=' + Date.now(); PH.clearCtx(); PH.toast('Photo updated ✓', 'success'); draw(); });
+    $('#bd').onchange = (e) => guard(async () => { await PH.rpc('set_birthday_consent', { p_allow: e.target.checked }); p.birthday_consent = e.target.checked; PH.clearCtx(); PH.toast(e.target.checked ? 'Your birthday will be announced 🎉' : 'Birthday announcements are off', 'success'); });
+    $('#edit').onclick = () => {
+      const s = sheet(`<h2>Edit details</h2><div class="stack" style="margin-top:12px"><label class="field"><span>Full name</span><input class="input" id="eN" maxlength="60" value="${esc(p.full_name)}"/></label>
+        <label class="field"><span>Nickname</span><input class="input" id="eK" maxlength="30" value="${esc(p.nickname || '')}"/></label>
+        <label class="field"><span>Date of birth</span><input class="input" id="eD" type="date" max="${PH.todayISO()}" value="${esc(p.dob || '')}"/></label>
+        <label class="field"><span>Email</span><input class="input" id="eE" type="email" maxlength="120" value="${esc(p.email || A.user.email || '')}"/></label>
+        <p class="muted small">This email is shown on your profile. Your login email stays the same.</p><button class="btn" id="eG">Save</button></div>`);
+      s.el.querySelector('#eG').onclick = () => guard(async () => { const q = (x) => s.el.querySelector(x).value.trim();
+        const v = { full_name: q('#eN'), nickname: q('#eK') || null, dob: q('#eD') || null, email: q('#eE') || null };
+        if (v.full_name.length < 2) return PH.toast('Enter your name', 'error');
+        if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return PH.toast('Enter a valid email', 'error'); if (v.dob && v.dob > PH.todayISO()) return PH.toast('Date of birth cannot be in the future', 'error');
+        const r = await db.from('profiles').update(v).eq('id', ME); if (r.error) throw r.error; Object.assign(p, v); PH.clearCtx(); s.close(); PH.toast('Saved ✓', 'success'); draw(); });
+    };
+    const cp = $('#cp'); if (cp) { cp.onclick = async () => { try { await navigator.clipboard.writeText(A.group.invite_code); PH.toast('Copied', 'success'); } catch (_) { PH.toast(A.group.invite_code, 'info'); } };
+      $('#sh').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(`Join our class on Guildin! 🎓\nOpen the app → "I have an invite code" → enter: ${A.group.invite_code}`), '_blank'); }
+    const rmm = $('#rmMem'); if (rmm) rmm.onclick = () => removeSheet();
+    const set = $('#set'); if (set) set.onclick = () => { const g = A.group;
+      const s = sheet(`<h2>Group settings</h2><div class="stack" style="margin-top:12px">
+        <label class="field"><span>Required attendance % (default for exams)</span><input class="input" id="gP" type="number" min="1" max="100" value="${g.required_percentage}"/></label>
+        <label class="field"><span>Semester end date</span><input class="input" id="gE" type="date" value="${g.semester_end_date || ''}"/></label>
+        <label class="field"><span>Games open every day from</span><input class="input" id="gU" type="time" value="${String(g.games_unlock_time || '15:30').slice(0, 5)}"/></label>
+        <label class="field"><span>Maximum members</span><input class="input" id="gM" type="number" min="2" max="200" value="${g.expected_members}"/></label><button class="btn" id="gS">Save</button></div>`);
+      s.el.querySelector('#gS').onclick = () => guard(async () => { await PH.rpc('update_group_settings', { p_group: G, p_required_percentage: +s.el.querySelector('#gP').value || null, p_semester_end_date: s.el.querySelector('#gE').value || null, p_games_unlock_time: s.el.querySelector('#gU').value || null, p_expected_members: +s.el.querySelector('#gM').value || null });
+        PH.clearCtx(); s.close(); PH.toast('Settings saved ✓', 'success'); setTimeout(() => location.reload(), 500); }); };
+    const el = $('#el'); if (el) el.onclick = () => { if (confirm('Restart the CR election? Current CRs go back to student and everyone can nominate again.')) guard(async () => { await PH.rpc('restart_election', { p_group: G }); PH.clearCtx(); PH.toast('Election restarted', 'success'); setTimeout(() => location.reload(), 600); }); };
+    const lv = $('#leave'); if (lv) lv.onclick = () => { if (confirm('Leave this group? Your attendance and activity here will stay with the group.')) guard(async () => { await PH.rpc('leave_group', { p_group: G }); PH.clearCtx(); location.replace('register.html'); }); };
+  }
+  if (A.isAdmin) { try { rs = await PH.rpc('election_restart_state', { p_group: G }); } catch (_) { rs = null; } }
+  draw();
+})();
+</script>
+
+<!-- ======================= MY MARKS ======================= -->
+<style>
+  .mk-ov { position: fixed; inset: 0; z-index: 105; background: radial-gradient(700px 420px at 85% -5%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%), var(--bg); overflow: auto; padding: max(14px, env(safe-area-inset-top)) 16px 30px; }
+  .mk-in { max-width: 480px; margin: 0 auto; }
+  .mk-choice { display: grid; gap: 4px; text-align: left; padding: 18px; cursor: pointer; border: 1.5px solid var(--line); background: var(--card); border-radius: 22px; color: var(--text); font: inherit; width: 100%; transition: transform .12s, border .2s; }
+  .mk-choice:active { transform: scale(.98); } .mk-choice:hover { border-color: var(--accent); } .mk-choice strong { font-size: 17px; } .mk-choice span { font-size: 12.8px; color: var(--muted); }
+  .mk-bar { height: 9px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; } .mk-bar i { display: block; height: 100%; border-radius: 99px; }
+  .mk-bar i.good { background: linear-gradient(90deg, #14c99a, #22d39a); } .mk-bar i.warn { background: linear-gradient(90deg, #ff9f1c, #ffb547); } .mk-bar i.bad { background: linear-gradient(90deg, #ff3d5a, #ff7a59); }
+  .mk-ent { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left; }
+  .mk-ent b { font-weight: 800; } .mk-ent .pc.good { color: var(--good); } .mk-ent .pc.warn { color: var(--warn); } .mk-ent .pc.bad { color: var(--bad); }
+  .mk-sems { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; } .mk-sems::-webkit-scrollbar { display: none; } .mk-sems .chip { flex: none; }
+  .trend { display: flex; align-items: flex-end; gap: 6px; height: 70px; } .trend div { flex: 1; border-radius: 6px 6px 2px 2px; min-height: 4px; }
+  .trend .good { background: var(--good); } .trend .warn { background: var(--warn); } .trend .bad { background: var(--bad); }
+  .exChk { opacity: .5; font-size: 12px; padding: 7px 11px; cursor: pointer; } .exChk:has(input:checked) { opacity: 1; border-color: var(--accent); } .exChk input { margin-right: 6px; accent-color: var(--accent); }
+  .big-score { font-size: 56px; font-weight: 800; line-height: 1; text-align: center; }
+  .mk-table { width: 100%; border-collapse: collapse; font-size: 12.8px; } .mk-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 4px; } .mk-table td { padding: 8px 4px; border-top: 1px solid var(--line); }
+  .brow2 { display: grid; grid-template-columns: 1fr 74px 84px 22px; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); } .brow2 .input { padding: 10px 8px; text-align: center; }
+  .brow2 .rm { color: var(--bad); }
+</style>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  const db = PH.db, ME = A.user.id, G = A.group.id, esc = PH.esc, today = PH.todayISO();
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const lc = (s) => String(s).trim().toLowerCase();
+  const ET = ['IA-1', 'IA-2', 'IA-3', 'Semester Exam', 'Lab / Practical', 'Assignment'];
+  let aiq = [], aip = [], rows = [], results = [], credits = [], gsubs = [], total = null, curSem = 1, view = 'home', ov = null, first = true;
+  const P = (g, t) => (t > 0 ? Math.round((g / t) * 1000) / 10 : 0);
+  const lv = (p) => (p >= 75 ? 'good' : p >= 50 ? 'warn' : 'bad');
+  const fmt = (n) => String(Math.round(Number(n) * 100) / 100);
+  const gpLv = (x) => (x >= 8 ? 'var(--good)' : x >= 6 ? 'var(--warn)' : 'var(--bad)');
+  const semCount = () => Math.max(total || 8, ...rows.filter((r) => r.kind === 'main').map((r) => r.semester), 1);
+  const semOptions = (sel) => Array.from({ length: semCount() }, (_, i) => `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>Semester ${i + 1}</option>`).join('');
+
+  async function load() {
+    const [m, r, c, s, p] = await Promise.all([
+      db.from('exam_marks').select('*').eq('user_id', ME).order('exam_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }),
+      db.from('semester_results').select('*').eq('user_id', ME).order('semester'),
+      db.from('semester_credits').select('*').eq('user_id', ME),
+      db.from('subjects').select('name').eq('group_id', G).order('position'),
+      db.from('profiles').select('total_semesters').eq('id', ME).single()]);
+    try { const [q, pp] = await Promise.all([db.from('quiz_attempts').select('score,total').eq('user_id', ME).not('submitted_at', 'is', null), db.from('pyq_attempts').select('awarded_marks,max_marks').eq('user_id', ME).eq('status', 'evaluated')]); aiq = q.data || []; aip = pp.data || []; } catch (_) {}
+    rows = m.data || []; results = r.data || []; credits = c.data || []; gsubs = (s.data || []).map((x) => x.name); total = p.data ? p.data.total_semesters : null;
+    if (first) { const mains = rows.filter((x) => x.kind === 'main'); if (mains.length) curSem = mains[0].semester; first = false; }
+  }
+  const refresh = () => (view === 'main' ? mainView() : view === 'practice' ? practiceView() : view === 'weekly' ? weeklyView() : homeView());
+  const shell = (title, body, backTo) => { ov.innerHTML = `<div class="mk-in stack"><div class="row between"><button class="back" id="bk" type="button">← ${backTo ? 'Back' : 'Close'}</button><b style="font-size:18px">${title}</b><span style="width:56px"></span></div>${body}</div>`;
+    ov.querySelector('#bk').onclick = () => (backTo ? backTo() : ov.remove()); };
+
+  // ---------- how many semesters ----------
+  function semestersSheet() {
+    return new Promise((resolve) => {
+      const s = sheet(`<h2>How many semesters does your course have?</h2><p class="muted small" style="margin:6px 0 12px">This sets the semester list for your marks. You can change it later.</p>
+        <div class="chips" id="sc">${[2, 4, 6, 8, 10].map((n) => `<button class="chip ${n === (total || 8) ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
+        <label class="field" style="margin-top:12px"><span>Or type a number (1–12)</span><input class="input" id="sn" type="number" min="1" max="12" value="${total || 8}"/></label><button class="btn" id="ss" style="margin-top:12px">Save</button>`);
+      const iv = setInterval(() => { if (!document.body.contains(s.root)) { clearInterval(iv); resolve(); } }, 200);
+      s.el.querySelector('#sc').onclick = (e) => { const b = e.target.closest('[data-n]'); if (!b) return; s.el.querySelector('#sn').value = b.dataset.n; s.el.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b)); };
+      s.el.querySelector('#ss').onclick = () => guard(async () => { const n = parseInt(s.el.querySelector('#sn').value, 10); if (!(n >= 1 && n <= 12)) return PH.toast('Enter a number from 1 to 12', 'error');
+        const r = await db.from('profiles').update({ total_semesters: n }).eq('id', ME); if (r.error) throw r.error; total = n; s.close(); PH.toast('Saved ✓', 'success'); });
+    });
+  }
+
+  // ---------- home ----------
+  function homeView() {
+    view = 'home'; const main = rows.filter((r) => r.kind === 'main'), prac = rows.filter((r) => r.kind === 'practice');
+    const tg = prac.reduce((a, r) => a + Number(r.gained_marks), 0), tt = prac.reduce((a, r) => a + Number(r.total_marks), 0);
+    const sm = (a, f, t) => a.reduce((x, r) => x + (Number(r[f]) || 0), 0), mg = sm(main, 'gained_marks'), mt = sm(main, 'total_marks'), ag = sm(aiq, 'score') + sm(aip, 'awarded_marks'), at = sm(aiq, 'total') + sm(aip, 'max_marks');
+    const og = mg + tg + ag, ot = mt + tt + at;
+    const brk = (label, g, t) => t ? `<div class="row between"><span class="muted small">${label}</span><b style="color:var(--${lv(P(g, t))})">${P(g, t)}%</b></div>` : `<div class="row between"><span class="muted small">${label}</span><span class="muted small">—</span></div>`;
+    const by = {}; prac.forEach((r) => { const k = lc(r.subject_name); (by[k] = by[k] || { n: r.subject_name, g: 0, t: 0 }); by[k].g += +r.gained_marks; by[k].t += +r.total_marks; });
+    const subs = Object.values(by).map((s) => ({ n: s.n, p: P(s.g, s.t) })).sort((a, b) => b.p - a.p);
+    const cr = results.reduce((a, r) => a + +r.credits, 0), cg = cr ? Math.round((results.reduce((a, r) => a + r.sgpa * r.credits, 0) / cr) * 100) / 100 : null;
+    shell('📊 My marks', `
+      <button class="mk-choice" id="gMain"><strong>🎓 Main exams</strong><span>IA-1, IA-2, Semester exams — each separate · SGPA & CGPA · ${main.length} saved</span></button>
+      <button class="mk-choice" id="gPrac"><strong>📝 Practice tests</strong><span>Small tests your teachers conduct · ${prac.length} saved</span></button>
+      <button class="mk-choice" id="gWeek"><strong>🧠 Weekly tests</strong><span>Tests taken inside Guildin — saved automatically</span></button>
+      <div class="card stack"><h3>📈 My performance</h3>
+        ${ot ? `<div><div class="row between"><b>Overall (all exams &amp; tests)</b><b style="font-size:22px;color:var(--${lv(P(og, ot))})">${P(og, ot)}%</b></div><div class="mk-bar" style="margin-top:6px"><i class="${lv(P(og, ot))}" style="width:${Math.min(100, P(og, ot))}%"></i></div></div>${brk('🎓 Main exams', mg, mt)}${brk('📝 College practice tests', tg, tt)}${brk('🧠 Weekly &amp; AI tests', ag, at)}` : ''}
+        ${tt ? `<div><div class="row between"><span class="muted small">Practice tests average</span><b style="color:var(--${lv(P(tg, tt))})">${P(tg, tt)}%</b></div><div class="mk-bar" style="margin-top:6px"><i class="${lv(P(tg, tt))}" style="width:${Math.min(100, P(tg, tt))}%"></i></div></div>
+        <div class="small muted">💪 Strongest: <b style="color:var(--text)">${esc(subs[0].n)}</b> (${subs[0].p}%)${subs.length > 1 ? ` · 🎯 Needs work: <b style="color:var(--text)">${esc(subs[subs.length - 1].n)}</b> (${subs[subs.length - 1].p}%)` : ''}</div>` : '<p class="muted small">Add practice test marks to see your performance.</p>'}
+        ${results.length ? `<div class="row" style="flex-wrap:wrap;gap:8px">${results.map((r) => `<span class="chip on" style="cursor:default">Sem ${r.semester}: ${r.sgpa}</span>`).join('')}</div><div class="row between"><span class="muted small">CGPA (saved semesters)</span><b style="font-size:22px;color:${gpLv(cg)}">${cg}</b></div>` : ''}</div>`);
+    ov.querySelector('#gMain').onclick = mainView; ov.querySelector('#gPrac').onclick = practiceView; ov.querySelector('#gWeek').onclick = () => guard(weeklyView);
+  }
+
+  // ---------- main exams: every exam (IA-1, IA-2, Semester…) shown separately ----------
+  function mainView() {
+    view = 'main'; const main = rows.filter((r) => r.kind === 'main'), N = semCount(), sems = Array.from({ length: N }, (_, i) => i + 1);
+    const list = main.filter((r) => r.semester === curSem), byEx = {}; list.forEach((r) => (byEx[r.exam_name] = byEx[r.exam_name] || []).push(r));
+    const order = [...ET, ...Object.keys(byEx).filter((k) => !ET.includes(k))].filter((k) => byEx[k]), res = results.find((r) => r.semester === curSem);
+    shell('🎓 Main exams', `
+      <div class="mk-sems">${sems.map((n) => `<button class="chip ${n === curSem ? 'on' : ''}" data-sem="${n}">Sem ${n}${results.find((r) => r.semester === n) ? ' ✓' : ''}</button>`).join('')}</div>
+      <div class="row"><button class="link" id="semSet">⚙️ My course has ${N} semesters</button></div>
+      <div class="row"><button class="btn small grow" id="add">＋ Add exam marks</button><button class="btn small ghost grow" id="sg">🧮 SGPA</button><button class="btn small ghost grow" id="cg">🎓 CGPA</button></div>
+      ${res ? `<div class="card row between"><div><div class="muted small">Semester ${curSem} SGPA${res.source === 'manual' ? ' (entered)' : ''}</div><b style="font-size:26px;color:${gpLv(res.sgpa)}">${res.sgpa}</b></div><div class="muted small" style="text-align:right">${fmt(res.credits)} credits</div></div>` : ''}
+      ${order.length ? order.map((ex) => { const e = byEx[ex], tg = e.reduce((a, r) => a + +r.gained_marks, 0), tt = e.reduce((a, r) => a + +r.total_marks, 0);
+        return `<div class="card stack"><div class="row between"><b style="font-size:16px">${esc(ex)}</b><div class="row" style="gap:10px"><b style="color:var(--${lv(P(tg, tt))})">${P(tg, tt)}%</b><button class="link" data-edit="${esc(ex)}">✎ Edit all</button></div></div>
+          ${e.map((r) => `<button class="mk-ent" data-id="${r.id}"><b class="grow">${esc(r.subject_name)}</b><span>${fmt(r.gained_marks)}/${fmt(r.total_marks)}</span><span class="pc ${lv(P(r.gained_marks, r.total_marks))}" style="min-width:48px;text-align:right">${P(r.gained_marks, r.total_marks)}%</span></button>`).join('')}</div>`; }).join('')
+        : `<div class="card empty muted"><div class="em">🎓</div>No marks for semester ${curSem} yet.<br/>Tap “＋ Add exam marks”, pick the exam (IA-1, IA-2, Semester…) and type your marks.</div>`}`, homeView);
+    ov.querySelectorAll('[data-sem]').forEach((b) => (b.onclick = () => { curSem = +b.dataset.sem; mainView(); }));
+    ov.querySelector('#semSet').onclick = async () => { await semestersSheet(); mainView(); };
+    ov.querySelector('#add').onclick = () => bulkForm('main');
+    ov.querySelector('#sg').onclick = sgpaSheet; ov.querySelector('#cg').onclick = () => guard(cgpaSheet);
+    ov.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => bulkForm('main', { semester: curSem, exam: b.dataset.edit })));
+    ov.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => markForm('main', rows.find((r) => r.id === +b.dataset.id))));
+  }
+
+  // ---------- practice tests ----------
+  function practiceView() {
+    view = 'practice'; const prac = rows.filter((r) => r.kind === 'practice'), by = {};
+    prac.forEach((r) => { const k = lc(r.subject_name); (by[k] = by[k] || { n: r.subject_name, g: 0, t: 0 }); by[k].g += +r.gained_marks; by[k].t += +r.total_marks; });
+    const subs = Object.values(by).map((s) => ({ n: s.n, p: P(s.g, s.t) })).sort((a, b) => b.p - a.p), last = [...prac].slice(0, 10).reverse();
+    shell('📝 Practice tests', `
+      <button class="btn" id="add">＋ Add test marks</button>
+      ${prac.length ? `<div class="card stack"><h3>By subject</h3>${subs.map((s) => `<div><div class="row between small"><span>${esc(s.n)}</span><b style="color:var(--${lv(s.p)})">${s.p}%</b></div><div class="mk-bar" style="margin-top:4px"><i class="${lv(s.p)}" style="width:${Math.min(100, s.p)}%"></i></div></div>`).join('')}
+        <div class="muted small" style="margin-top:4px">Last ${last.length} tests</div><div class="trend">${last.map((r) => `<div class="${lv(P(r.gained_marks, r.total_marks))}" style="height:${Math.max(6, P(r.gained_marks, r.total_marks))}%"></div>`).join('')}</div></div>
+        <div class="stack">${prac.map((r) => `<button class="mk-ent" data-id="${r.id}"><div class="grow"><b>${esc(r.subject_name)}</b><div class="muted small">${esc(r.exam_name)}${r.exam_date ? ' · ' + esc(PH.fmtDate(r.exam_date, { day: 'numeric', month: 'short' })) : ''}</div></div><span>${fmt(r.gained_marks)}/${fmt(r.total_marks)}</span><span class="pc ${lv(P(r.gained_marks, r.total_marks))}" style="min-width:48px;text-align:right">${P(r.gained_marks, r.total_marks)}%</span></button>`).join('')}</div>`
+        : '<div class="card empty muted"><div class="em">📝</div>No practice tests yet.<br/>After a test your teacher conducts, add your marks here to track your progress.</div>'}`, homeView);
+    ov.querySelector('#add').onclick = () => bulkForm('practice');
+    ov.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => markForm('practice', rows.find((r) => r.id === +b.dataset.id))));
+  }
+
+  // ---------- weekly tests (saved automatically from Guildin) ----------
+  async function weeklyView() {
+    view = 'weekly'; shell('🧠 Weekly tests', '<div class="skeleton" style="height:120px"></div>', homeView);
+    const [q, pp] = await Promise.all([
+      db.from('quiz_attempts').select('score,total,submitted_at,quizzes(title,subjects(name))').eq('user_id', ME).not('submitted_at', 'is', null).order('submitted_at', { ascending: false }),
+      db.from('pyq_attempts').select('awarded_marks,max_marks,evaluated_at,pyq_papers(title,subjects(name))').eq('user_id', ME).eq('status', 'evaluated').order('evaluated_at', { ascending: false })]);
+    const quiz = q.data || [], pyq = pp.data || [], tg = quiz.reduce((a, r) => a + r.score, 0), tt = quiz.reduce((a, r) => a + r.total, 0), d = (iso) => PH.fmtDate(String(iso).slice(0, 10), { day: 'numeric', month: 'short' });
+    shell('🧠 Weekly tests', `<p class="muted small">These are saved automatically when you take a test in Guildin. Nothing to type.</p>
+      ${tt ? `<div class="card"><div class="row between"><span class="muted small">Average of ${quiz.length} test${quiz.length > 1 ? 's' : ''}</span><b style="color:var(--${lv(P(tg, tt))})">${P(tg, tt)}%</b></div><div class="mk-bar" style="margin-top:6px"><i class="${lv(P(tg, tt))}" style="width:${Math.min(100, P(tg, tt))}%"></i></div></div>` : ''}
+      <h3>Weekly class tests</h3>${quiz.length ? `<div class="stack">${quiz.map((r) => `<div class="mk-ent" style="cursor:default"><div class="grow"><b>${esc(r.quizzes ? r.quizzes.title : 'Test')}</b><div class="muted small">${esc(r.quizzes && r.quizzes.subjects ? r.quizzes.subjects.name : '')} · ${esc(d(r.submitted_at))}</div></div><span>${r.score}/${r.total}</span><span class="pc ${lv(P(r.score, r.total))}" style="min-width:48px;text-align:right">${P(r.score, r.total)}%</span></div>`).join('')}</div>` : '<div class="card empty muted">No weekly tests taken yet.</div>'}
+      <h3>Exam-time papers (AI marked)</h3>${pyq.length ? `<div class="stack">${pyq.map((r) => `<div class="mk-ent" style="cursor:default"><div class="grow"><b>${esc(r.pyq_papers ? r.pyq_papers.title : 'Paper')}</b><div class="muted small">${esc(r.pyq_papers && r.pyq_papers.subjects ? r.pyq_papers.subjects.name : '')} · ${esc(d(r.evaluated_at))}</div></div><span>${fmt(r.awarded_marks)}/${fmt(r.max_marks)}</span><span class="pc ${lv(P(r.awarded_marks, r.max_marks))}" style="min-width:48px;text-align:right">${P(r.awarded_marks, r.max_marks)}%</span></div>`).join('')}</div>` : '<div class="card empty muted">No evaluated papers yet.</div>'}`, homeView);
+  }
+
+  // ---------- add many subjects at once: type the exam + total ONCE, then only the marks ----------
+  function bulkForm(kind, o = {}) {
+    const main = kind === 'main', editing = !!o.exam;
+    let sem = o.semester || curSem, exam = o.exam || (main ? 'IA-1' : 'Weekly test'), dT = '', dDate = '', subs = [];
+    const existing = () => rows.filter((r) => r.kind === kind && (!main || r.semester === sem) && lc(r.exam_name) === lc(exam));
+    const names = () => { const own = rows.filter((r) => r.kind === kind && (!main || r.semester === sem)).map((r) => r.subject_name); const base = main && own.length ? own : [...own, ...gsubs]; return [...new Map(base.map((n) => [lc(n), n])).values()]; };
+    const build = () => { const ex = existing(); dT = ex.length ? String(ex[0].total_marks) : dT; dDate = ex.length && ex[0].exam_date ? ex[0].exam_date : dDate;
+      subs = names().map((n) => { const e = ex.find((x) => lc(x.subject_name) === lc(n)); return { name: n, total: e ? String(e.total_marks) : '', got: e ? String(e.gained_marks) : '' }; });
+      ex.forEach((e) => { if (!subs.some((x) => lc(x.name) === lc(e.subject_name))) subs.push({ name: e.subject_name, total: String(e.total_marks), got: String(e.gained_marks) }); }); };
+    build();
+    const s = sheet(`<h2>${editing ? 'Edit' : 'Add'} ${main ? 'exam marks' : 'practice test'}</h2><div class="stack" id="bf" style="margin-top:12px"></div>`), q = (x) => s.el.querySelector(x);
+    const isOther = () => main && !ET.includes(exam);
+    const readTop = () => { dT = q('#bT').value; dDate = q('#bD').value; if (main) { sem = +q('#bS').value; const e = q('#bE').value; exam = e === '__o' ? q('#bO').value.trim() : e; } else exam = q('#bN').value.trim(); };
+    const readRows = () => { q('#bRows').querySelectorAll('.brow2').forEach((r, i) => { subs[i].total = r.querySelector('.tt').value; subs[i].got = r.querySelector('.gg').value; }); };
+    const draw = () => {
+      q('#bf').innerHTML = `${main ? `<label class="field"><span>Semester</span><select class="input" id="bS" ${editing ? 'disabled' : ''}>${semOptions(sem)}</select></label>
+          <label class="field"><span>Which exam is this?</span><select class="input" id="bE" ${editing ? 'disabled' : ''}>${ET.map((e) => `<option ${exam === e ? 'selected' : ''}>${e}</option>`).join('')}<option value="__o" ${isOther() ? 'selected' : ''}>Other…</option></select></label>
+          <input class="input ${isOther() ? '' : 'hidden'}" id="bO" maxlength="60" placeholder="Type the exam name" value="${isOther() ? esc(exam) : ''}" ${editing ? 'disabled' : ''} />`
+        : `<label class="field"><span>Test name</span><input class="input" id="bN" maxlength="60" value="${esc(exam)}" /></label>`}
+        <div class="grid2"><label class="field"><span>Total marks (for all subjects)</span><input class="input" id="bT" type="number" step="0.5" min="0.5" inputmode="decimal" value="${dT}" placeholder="e.g. 50" /></label><label class="field"><span>Date (optional)</span><input class="input" id="bD" type="date" max="${today}" value="${dDate}" /></label></div>
+        <div class="muted small">Now type only the marks you got in each subject. Leave a subject empty to skip it. Change a subject's total only if it is different.</div>
+        <div id="bRows">${subs.length ? subs.map((r, i) => `<div class="brow2" data-i="${i}"><b>${esc(r.name)}</b><input class="input tt" type="number" step="0.5" min="0.5" inputmode="decimal" placeholder="${dT || 'total'}" value="${r.total}" /><input class="input gg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="marks" value="${r.got}" /><button class="link rm" type="button">✕</button></div>`).join('') : '<p class="muted small" style="padding:8px 0">No subjects yet. Add them below.</p>'}</div>
+        <div class="row"><input class="input grow" id="bAdd" maxlength="80" placeholder="Add another subject" /><button class="btn small ghost" id="bAddB" type="button">＋ Add</button></div>
+        ${gsubs.length ? '<button class="link" id="bCls" type="button" style="text-align:left">Use my class subjects</button>' : ''}
+        <button class="btn" id="bSave">Save all</button>${editing ? '<button class="btn ghost danger" id="bDel">Delete this exam</button>' : ''}`;
+      if (main && !editing) { q('#bS').onchange = () => { readTop(); build(); draw(); }; q('#bE').onchange = () => { readTop(); build(); draw(); }; }
+      q('#bT').oninput = (e) => q('#bRows').querySelectorAll('.tt').forEach((i) => (i.placeholder = e.target.value || 'total'));
+      q('#bRows').onclick = (e) => { const b = e.target.closest('.rm'); if (!b) return; readTop(); readRows(); subs.splice(+b.closest('.brow2').dataset.i, 1); draw(); };
+      const addSub = (n) => { n = n.trim(); if (!n) return; readTop(); readRows(); if (!subs.some((x) => lc(x.name) === lc(n))) subs.push({ name: n, total: '', got: '' }); draw(); };
+      q('#bAddB').onclick = () => addSub(q('#bAdd').value); q('#bAdd').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addSub(q('#bAdd').value); } };
+      const cls = q('#bCls'); if (cls) cls.onclick = () => { readTop(); readRows(); gsubs.forEach((n) => { if (!subs.some((x) => lc(x.name) === lc(n))) subs.push({ name: n, total: '', got: '' }); }); draw(); };
+      q('#bSave').onclick = () => guard(async () => {
+        readTop(); readRows(); if (!exam) return PH.toast('Enter the exam name', 'error'); const dTn = parseFloat(dT), out = [];
+        for (const r of subs) { if (r.got === '') continue; const got = parseFloat(r.got), tot = r.total !== '' ? parseFloat(r.total) : dTn;
+          if (!(tot > 0)) return PH.toast('Enter the total marks', 'error'); if (isNaN(got) || got < 0 || got > tot) return PH.toast(`Check the marks for ${r.name} (cannot be more than ${tot})`, 'error'); out.push({ name: r.name, tot, got }); }
+        if (!out.length) return PH.toast('Type the marks for at least one subject', 'error');
+        PH.setBusy(q('#bSave'), true, 'Saving…');
+        try {
+          const base = { kind, semester: main ? sem : null, exam_name: exam, exam_date: dDate || null }, ins = [], ups = [];
+          out.forEach((x) => { const p = { ...base, subject_name: x.name, total_marks: x.tot, gained_marks: x.got };
+            const ex = main ? rows.find((r) => r.kind === 'main' && r.semester === sem && lc(r.exam_name) === lc(exam) && lc(r.subject_name) === lc(x.name)) : null;
+            if (ex) ups.push(db.from('exam_marks').update(p).eq('id', ex.id)); else ins.push(p); });
+          if (ins.length) { const r = await db.from('exam_marks').insert(ins); if (r.error) throw new Error(r.error.message); }
+          (await Promise.all(ups)).forEach((r) => { if (r.error) throw new Error(r.error.message); });
+          if (main) curSem = sem; await load(); s.close(); PH.toast(`${out.length} subject${out.length > 1 ? 's' : ''} saved ✓`, 'success'); refresh();
+        } finally { PH.setBusy(q('#bSave'), false); }
+      });
+      const del = q('#bDel'); if (del) del.onclick = () => { if (confirm(`Delete all ${exam} marks of semester ${sem}?`)) guard(async () => { const ids = existing().map((r) => r.id); const r = await db.from('exam_marks').delete().in('id', ids); if (r.error) throw r.error; await load(); s.close(); refresh(); }); };
+    };
+    draw();
+  }
+
+  // ---------- edit / delete ONE entry ----------
+  function markForm(kind, row) {
+    const main = kind === 'main';
+    const s = sheet(`<h2>Edit ${main ? 'exam marks' : 'practice test'}</h2><div class="stack" style="margin-top:12px">
+      ${main ? `<label class="field"><span>Semester</span><select class="input" id="fS">${semOptions(row.semester)}</select></label>` : ''}
+      <label class="field"><span>Subject</span><input class="input" id="fSub" maxlength="80" value="${esc(row.subject_name)}" /></label>
+      <label class="field"><span>${main ? 'Exam' : 'Test name'}</span><input class="input" id="fN" maxlength="60" value="${esc(row.exam_name)}" /></label>
+      <div class="grid2"><label class="field"><span>Total marks</span><input class="input" id="fT" type="number" step="0.5" min="0.5" inputmode="decimal" value="${row.total_marks}" /></label>
+        <label class="field"><span>Marks you got</span><input class="input" id="fG" type="number" step="0.5" min="0" inputmode="decimal" value="${row.gained_marks}" /></label></div>
+      <label class="field"><span>Date (optional)</span><input class="input" id="fD" type="date" max="${today}" value="${row.exam_date || ''}" /></label>
+      <button class="btn" id="fSave">Save</button><button class="btn ghost danger" id="fDel">Delete</button></div>`), q = (x) => s.el.querySelector(x);
+    q('#fSave').onclick = () => guard(async () => {
+      const tot = parseFloat(q('#fT').value), got = parseFloat(q('#fG').value), sub = q('#fSub').value.trim(), nm = q('#fN').value.trim(); if (!sub || !nm) return PH.toast('Fill the subject and name', 'error');
+      if (!(tot > 0)) return PH.toast('Enter the total marks', 'error'); if (isNaN(got) || got < 0 || got > tot) return PH.toast('Marks must be between 0 and the total', 'error');
+      const p = { subject_name: sub, exam_name: nm, total_marks: tot, gained_marks: got, exam_date: q('#fD').value || null }; if (main) p.semester = +q('#fS').value;
+      const r = await db.from('exam_marks').update(p).eq('id', row.id); if (r.error) throw new Error(r.error.code === '23505' ? 'That exam already exists for this subject.' : r.error.message);
+      await load(); s.close(); PH.toast('Saved ✓', 'success'); refresh(); });
+    q('#fDel').onclick = () => { if (confirm('Delete this entry?')) guard(async () => { const r = await db.from('exam_marks').delete().eq('id', row.id); if (r.error) throw r.error; await load(); s.close(); refresh(); }); };
+  }
+
+  // ---------- SGPA ----------
+  function sgpaSheet() {
+    const main = rows.filter((r) => r.kind === 'main'), sems = [...new Set(main.map((r) => r.semester))].sort((a, b) => a - b);
+    if (!sems.length) return PH.toast('Add your main exam marks first (IA-1, IA-2, Semester exam…)', 'error');
+    let sem = sems.includes(curSem) ? curSem : sems[0]; const s = sheet('<div id="sg"></div>'), box = s.el.querySelector('#sg');
+    const draw = () => {
+      const subs = {}; main.filter((r) => r.semester === sem).forEach((r) => { const k = lc(r.subject_name); (subs[k] = subs[k] || { n: r.subject_name, e: [] }).e.push(r); }); const arr = Object.values(subs);
+      box.innerHTML = `<h2>🧮 Calculate SGPA</h2><div class="mk-sems" style="margin:10px 0">${sems.map((n) => `<button class="chip ${n === sem ? 'on' : ''}" data-sem="${n}">Sem ${n}</button>`).join('')}</div>
+        <p class="muted small" style="margin-bottom:10px">Tick the subjects and the exams to include, and enter each subject's credits.</p>
+        <div class="stack" id="sgl">${arr.map((sb, i) => { const cr = credits.find((c) => c.semester === sem && c.subject_key === lc(sb.n));
+          return `<div class="card stack" data-i="${i}" style="padding:12px"><label class="row"><input type="checkbox" class="sOn" checked style="accent-color:var(--accent)"/><b class="grow">${esc(sb.n)}</b></label>
+            <div class="chips">${sb.e.map((e) => `<label class="chip exChk"><input type="checkbox" value="${esc(e.exam_name)}" checked/>${esc(e.exam_name)} ${fmt(e.gained_marks)}/${fmt(e.total_marks)}</label>`).join('')}</div>
+            <label class="field"><span>Credits</span><input class="input crd" type="number" step="0.5" min="0.5" max="10" inputmode="decimal" placeholder="e.g. 4" value="${cr ? cr.credits : ''}" /></label></div>`; }).join('')}</div>
+        <button class="btn" id="go" style="margin-top:12px">Calculate SGPA</button>
+        <div class="row between" style="margin-top:10px"><button class="link" id="gsc">⚙️ Grading scale</button><button class="link" id="man">Enter SGPA directly</button></div>`;
+      box.querySelectorAll('[data-sem]').forEach((b) => (b.onclick = () => { sem = +b.dataset.sem; draw(); }));
+      box.querySelector('#gsc').onclick = () => guard(gradeSheet); box.querySelector('#man').onclick = () => { s.close(); manualSheet(sem); };
+      box.querySelector('#go').onclick = () => guard(async () => {
+        const items = []; for (const el of box.querySelectorAll('#sgl [data-i]')) { if (!el.querySelector('.sOn').checked) continue; const sb = arr[+el.dataset.i], cr = parseFloat(el.querySelector('.crd').value), ex = [...el.querySelectorAll('.exChk input:checked')].map((x) => x.value);
+          if (!(cr > 0)) return PH.toast(`Enter credits for ${sb.n}`, 'error'); if (!ex.length) return PH.toast(`Tick at least one exam for ${sb.n}`, 'error'); items.push({ subject: sb.n, credits: cr, exams: ex }); }
+        if (!items.length) return PH.toast('Tick at least one subject', 'error');
+        PH.setBusy(box.querySelector('#go'), true, 'Calculating…');
+        try { const r = await PH.rpc('calculate_sgpa', { p_semester: sem, p_items: items }); await load(); curSem = sem; result(r); } finally { PH.setBusy(box.querySelector('#go'), false); } });
+    };
+    const result = (r) => { box.innerHTML = `<h2>Semester ${r.semester} SGPA</h2><div class="big-score" style="color:${gpLv(r.sgpa)};margin:14px 0 2px">${r.sgpa}</div><div class="muted small" style="text-align:center">out of 10 · ${fmt(r.credits)} credits</div>
+        <table class="mk-table" style="margin-top:14px"><tr><th>Subject</th><th>%</th><th>Grade</th><th>GP</th><th>Cr</th></tr>${r.subjects.map((x) => `<tr><td>${esc(x.subject)}</td><td>${x.percent}</td><td><b>${esc(x.grade)}</b></td><td>${x.gp}</td><td>${fmt(x.credits)}</td></tr>`).join('')}</table>
+        <div class="card" style="margin-top:12px;font-size:12.8px;line-height:1.5"><b>How it is calculated</b><br/>SGPA = Σ (credits × grade point) ÷ Σ credits<br/>= ${fmt(r.points)} ÷ ${fmt(r.credits)} = <b>${r.sgpa}</b></div>
+        <div class="stack" style="margin-top:12px"><button class="btn" id="cg">Calculate CGPA</button><button class="btn ghost" id="again">Back</button></div>`;
+      box.querySelector('#again').onclick = draw; box.querySelector('#cg').onclick = () => { s.close(); guard(cgpaSheet); }; if (view === 'main') mainView(); };
+    draw();
+  }
+  async function gradeSheet() {
+    let scale = await PH.rpc('get_grade_scale'); const s = sheet('<div id="gs"></div>'), box = s.el.querySelector('#gs');
+    const draw = () => { box.innerHTML = `<h2>⚙️ Grading scale</h2><p class="muted small" style="margin:6px 0 10px">Marks % → grade point. Change it to match your college's rules.</p>
+      <div id="rows" class="stack">${scale.map((e, i) => `<div class="row" data-i="${i}"><input class="input" type="number" inputmode="decimal" min="0" max="100" value="${e.min}" style="width:84px" placeholder="% from" /><input class="input" maxlength="4" value="${esc(e.grade)}" style="width:70px" placeholder="Grade" /><input class="input" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="${e.gp}" style="width:78px" placeholder="Pts" /><button class="link rm" style="color:var(--bad)">✕</button></div>`).join('')}</div>
+      <div class="muted small" style="margin:8px 0">Columns: minimum % · grade letter · grade points</div>
+      <div class="row"><button class="btn ghost small grow" id="addR">＋ Row</button><button class="btn ghost small grow" id="rst">Reset default</button></div><button class="btn" id="sv" style="margin-top:12px">Save scale</button>`;
+      const read = () => [...box.querySelectorAll('#rows [data-i]')].map((r) => { const i = r.querySelectorAll('input'); return { min: parseFloat(i[0].value), grade: i[1].value.trim(), gp: parseFloat(i[2].value) }; });
+      box.querySelector('#addR').onclick = () => { scale = read(); scale.push({ min: 0, grade: '', gp: 0 }); draw(); };
+      box.querySelectorAll('.rm').forEach((b) => (b.onclick = () => { scale = read(); scale.splice(+b.closest('[data-i]').dataset.i, 1); draw(); }));
+      box.querySelector('#rst').onclick = () => guard(async () => { await PH.rpc('set_grade_scale', { p_scale: null }); scale = await PH.rpc('get_grade_scale'); PH.toast('Default scale restored', 'success'); draw(); });
+      box.querySelector('#sv').onclick = () => guard(async () => { const v = read(); if (v.some((x) => isNaN(x.min) || isNaN(x.gp) || !x.grade)) return PH.toast('Fill every column in every row', 'error'); await PH.rpc('set_grade_scale', { p_scale: v }); PH.toast('Saved ✓ — calculate SGPA again to use it', 'success'); s.close(); }); };
+    draw();
+  }
+  function manualSheet(sem) {
+    const s = sheet(`<h2>Enter SGPA directly</h2><p class="muted small" style="margin:6px 0 10px">If your marks memo already shows the SGPA, type it here.</p><div class="stack">
+      <label class="field"><span>Semester</span><select class="input" id="mS">${semOptions(sem || curSem)}</select></label>
+      <div class="grid2"><label class="field"><span>SGPA</span><input class="input" id="mG" type="number" step="0.01" min="0" max="10" inputmode="decimal" placeholder="e.g. 8.45" /></label><label class="field"><span>Total credits</span><input class="input" id="mC" type="number" step="0.5" min="0.5" inputmode="decimal" placeholder="e.g. 24" /></label></div>
+      <button class="btn" id="mSv">Save</button></div>`);
+    s.el.querySelector('#mSv').onclick = () => guard(async () => { await PH.rpc('save_manual_sgpa', { p_semester: +s.el.querySelector('#mS').value, p_sgpa: parseFloat(s.el.querySelector('#mG').value), p_credits: parseFloat(s.el.querySelector('#mC').value) }); await load(); s.close(); PH.toast('Saved ✓', 'success'); refresh(); });
+  }
+  async function cgpaSheet() {
+    await load(); const s = sheet('<div id="cg"></div>'), box = s.el.querySelector('#cg');
+    box.innerHTML = `<h2>🎓 Calculate CGPA</h2>
+      ${results.length ? `<p class="muted small" style="margin:6px 0 10px">Tick the semesters to include (for example Sem 1–6).</p><div class="stack">${results.map((r) => `<label class="card row" style="padding:12px"><input type="checkbox" class="cs" value="${r.semester}" checked style="accent-color:var(--accent)"/><b class="grow">Semester ${r.semester}</b><span class="muted small">${fmt(r.credits)} cr</span><b style="color:${gpLv(r.sgpa)}">${r.sgpa}</b></label>`).join('')}</div><button class="btn" id="go" style="margin-top:12px">Calculate CGPA</button>`
+        : '<div class="card empty muted" style="margin-top:10px">No SGPA saved yet.<br/>Calculate the SGPA of your semesters first, or add them directly below.</div>'}
+      <button class="link" id="man" style="margin-top:12px">＋ Add a semester's SGPA directly</button><div id="out"></div>`;
+    box.querySelector('#man').onclick = () => { s.close(); manualSheet(); };
+    const go = box.querySelector('#go');
+    if (go) go.onclick = () => guard(async () => { const sel = [...box.querySelectorAll('.cs:checked')].map((x) => +x.value); if (!sel.length) return PH.toast('Tick at least one semester', 'error');
+      const r = await PH.rpc('calculate_cgpa', { p_semesters: sel });
+      box.querySelector('#out').innerHTML = `<div class="card fade-in" style="margin-top:14px;text-align:center"><div class="muted small">Your CGPA</div><div class="big-score" style="color:${gpLv(r.cgpa)}">${r.cgpa}</div><div class="muted small">out of 10 · ${fmt(r.credits)} credits · ${r.semesters.length} semester${r.semesters.length > 1 ? 's' : ''}</div>
+        <div class="chip on" style="margin-top:10px;cursor:default">≈ ${r.percentage}% <span class="small" style="opacity:.8">(CGPA × 9.5)</span></div>
+        <p class="muted small" style="margin-top:12px;text-align:left;line-height:1.5"><b style="color:var(--text)">How it is calculated</b><br/>CGPA = Σ (SGPA × credits of that semester) ÷ Σ credits<br/>= ${fmt(r.points)} ÷ ${fmt(r.credits)} = <b style="color:var(--text)">${r.cgpa}</b><br/>The percentage uses the common ×9.5 conversion. Your college may use a different one.</p></div>`; });
+  }
+
+  document.getElementById('marksBtn').onclick = () => guard(async () => {
+    await load(); ov = document.createElement('div'); ov.className = 'mk-ov'; document.body.appendChild(ov);
+    homeView(); if (total == null) { await semestersSheet(); refresh(); }
+  });
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+<script src="notify.js" defer></script>
+</body>
+</html>

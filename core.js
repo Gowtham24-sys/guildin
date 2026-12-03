@@ -1,0 +1,301 @@
+/* Guildin shared helpers. Every page loads: config.js -> supabase CDN -> core.js */
+(function () {
+  const cfg = window.PEERHUB || {};
+  const configured = /^https?:\/\//.test(cfg.SUPABASE_URL || '') && cfg.SUPABASE_ANON_KEY && !String(cfg.SUPABASE_ANON_KEY).startsWith('YOUR');
+  const db = configured && window.supabase ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+
+  const PH = { db, configured };
+
+  // ---------- small utils ----------
+  PH.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  PH.initials = (name) => (String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase();
+  PH.todayISO = () => new Date(Date.now() + 5.5 * 3600 * 1000 - new Date().getTimezoneOffset() * -60000 * 0).toISOString().slice(0, 10);
+  // today's date in India time (YYYY-MM-DD)
+  PH.todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  PH.fmtDate = (iso, opts) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', opts || { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // ---------- toast ----------
+  PH.toast = (msg, type = 'info') => {
+    let box = document.getElementById('toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+    const t = document.createElement('div');
+    t.className = 'toast ' + type; t.textContent = msg; box.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3200);
+  };
+
+  // ---------- backend calls ----------
+  PH.rpc = async (name, args) => {
+    if (!db) throw new Error('Supabase is not configured. Open config.js and paste your URL and anon key.');
+    const { data, error } = await db.rpc(name, args || {});
+    if (error) throw new Error(error.message || 'Something went wrong');
+    return data;
+  };
+
+  // ---------- session + context ----------
+  PH.clearCtx = () => sessionStorage.removeItem('ph_ctx');
+  PH.context = async (force) => {
+    if (!force) { try { const c = JSON.parse(sessionStorage.getItem('ph_ctx') || 'null'); if (c) return c; } catch (_) {} }
+    let ctx;
+    try { ctx = await PH.rpc('my_context'); }
+    catch (e) { const last = PH.lastCtx(); if (last && (!navigator.onLine || /fetch|network|failed/i.test(String(e.message)))) return last; throw e; }
+    try { sessionStorage.setItem('ph_ctx', JSON.stringify(ctx)); localStorage.setItem('ph_ctx_last', JSON.stringify(ctx)); } catch (_) {}
+    return ctx;
+  };
+  PH.lastCtx = () => { try { return JSON.parse(localStorage.getItem('ph_ctx_last') || 'null'); } catch (_) { return null; } };
+  // is there a saved login on this phone? (works offline)
+  PH.hasStoredLogin = () => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token$/.test(localStorage.key(i))) return true; } catch (_) {} return false; };
+
+  // ---------- loading screen (Guildin logo + animation + "Please wait") ----------
+  PH.bootShow = (msg) => {
+    let b = document.getElementById('phBoot');
+    if (!b) { b = document.createElement('div'); b.id = 'phBoot'; b.className = 'ph-boot';
+      b.innerHTML = '<div class="bt"><div class="lg"><i></i><img src="logo.png" alt="Guildin"></div><b>Guildin</b><div class="dots"><s></s><s></s><s></s></div><p id="phBootMsg">Please wait…</p></div>';
+      document.body.appendChild(b); }
+    b.classList.remove('out'); const m = b.querySelector('#phBootMsg'); if (m) m.textContent = msg || 'Please wait…';
+  };
+  PH.bootHide = () => { const b = document.getElementById('phBoot'); if (!b) return; b.classList.add('out'); setTimeout(() => b.remove(), 400); };
+  // no internet: keep the loading screen (never the login page) and continue by itself when the network is back
+  PH.waitForNet = () => { PH.bootShow('Waiting for internet…'); window.addEventListener('online', () => location.reload(), { once: true }); };
+  // Call at the top of every inner page. Sends people to register.html if not logged in / no group yet.
+  PH.requireAuth = async () => {
+    if (!db) { PH.toast('Add your Supabase keys in config.js', 'error'); return null; }
+    let session = null;
+    try { session = (await db.auth.getSession()).data.session; } catch (_) {}
+    if (!session) {
+      if (!navigator.onLine && PH.hasStoredLogin()) { PH.waitForNet(); return null; }
+      location.replace('register.html'); return null;
+    }
+    let ctx;
+    try { ctx = await PH.context(); }
+    catch (e) { if (!navigator.onLine) { PH.waitForNet(); return null; } PH.toast(e.message, 'error'); return null; }
+    if (!ctx.group) { location.replace('register.html'); return null; }
+    return { session, ctx, user: session.user, group: ctx.group, role: ctx.role,
+             isStaff: ['admin', 'cr1', 'cr2'].includes(ctx.role), isAdmin: ctx.role === 'admin' };
+  };
+  PH.logout = async () => { await db.auth.signOut(); PH.clearCtx(); location.replace('register.html'); };
+
+  // ---------- private images (signed URLs) ----------
+  const urlCache = new Map();
+  PH.signedUrl = async (bucket, path) => {
+    if (!path) return null;
+    const key = bucket + '/' + path;
+    const hit = urlCache.get(key);
+    if (hit && hit.exp > Date.now()) return hit.url;
+    const { data } = await db.storage.from(bucket).createSignedUrl(path, 3600);
+    if (data && data.signedUrl) { urlCache.set(key, { url: data.signedUrl, exp: Date.now() + 3300 * 1000 }); return data.signedUrl; }
+    return null;
+  };
+  // <span class="avatar" data-avatar="path" data-name="Gowtham"></span>  -> call PH.fillAvatars()
+  PH.avatarHtml = (name, path, size) =>
+    `<span class="avatar" ${size ? `style="--s:${size}px"` : ''} data-avatar="${PH.esc(path || '')}">${PH.esc(PH.initials(name))}</span>`;
+  PH.fillAvatars = async (root) => {
+    const els = (root || document).querySelectorAll('.avatar[data-avatar]:not([data-done])');
+    for (const el of els) {
+      el.dataset.done = '1';
+      const p = el.dataset.avatar; if (!p) continue;
+      PH.signedUrl('avatars', p).then((u) => { if (u) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; el.classList.add('has-img'); } });
+    }
+  };
+
+  // ---------- bottom navigation ----------
+  const NAV = [
+    { id: 'attendance', label: 'Attendance', icon: '📅', href: 'attendance.html' },
+    { id: 'study', label: 'Study', icon: '📚', href: 'study.html' },
+    { id: 'home', label: 'Home', icon: '🏠', href: 'home.html' },
+    { id: 'tests', label: 'Tests', icon: '🧠', href: 'tests.html' },
+    { id: 'games', label: 'Games', icon: '🎮', href: 'games.html' },
+  ];
+  PH.nav = (active) => {
+    const nav = document.createElement('nav');
+    nav.className = 'bottom-nav';
+    nav.innerHTML = NAV.map((n) => `<a href="${n.href}" class="${n.id === active ? 'on' : ''}"><span class="ic">${n.icon}</span><span>${n.label}</span></a>`).join('');
+    document.body.appendChild(nav);
+  };
+
+  PH.setBusy = (btn, busy, text) => {
+    if (!btn) return;
+    if (busy) { btn.dataset.t = btn.textContent; btn.disabled = true; btn.textContent = text || 'Please wait…'; }
+    else { btn.disabled = false; if (btn.dataset.t) btn.textContent = btn.dataset.t; }
+  };
+
+  // resize a photo before upload (keeps storage small and fast)
+  PH.compress = (file, max = 1280, q = 0.82) => new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => { URL.revokeObjectURL(url); b ? res(b) : rej(new Error('Could not read that photo')); }, 'image/jpeg', q);
+    };
+    img.onerror = () => rej(new Error('Could not read that photo'));
+    img.src = url;
+  });
+  // Timetable photo -> small grayscale JPEG (target ~200 KB) so the AI reads it fast
+  PH.compressForAI = (file, targetKB = 200) => new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      let max = 1500, q = 0.72, tries = 0;
+      const run = () => {
+        const r = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        const g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.25)'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((b) => {
+          if (!b) { URL.revokeObjectURL(url); return rej(new Error('Could not read that photo')); }
+          if (b.size > targetKB * 1024 && tries < 5) { tries++; max = Math.round(max * 0.85); q = Math.max(0.5, q - 0.05); return run(); }
+          URL.revokeObjectURL(url); res(b);
+        }, 'image/jpeg', q);
+      };
+      run();
+    };
+    img.onerror = () => rej(new Error('Could not read that photo'));
+    img.src = url;
+  });
+  PH.upload = async (bucket, path, blob, contentType) => {
+    const { error } = await db.storage.from(bucket).upload(path, blob, { upsert: false, contentType: contentType || blob.type || 'image/jpeg' });
+    if (error) throw new Error(error.message);
+    return path;
+  };
+
+  // bottom sheet:  const s = PH.sheet('<h2>Hi</h2>');  s.el = content node,  s.close()
+  PH.sheet = (html) => {
+    const root = document.createElement('div'); root.className = 'modal';
+    root.innerHTML = `<div class="sheet"><div class="handle"></div>${html}</div>`;
+    document.body.appendChild(root);
+    const close = () => root.remove();
+    root.addEventListener('click', (e) => { if (e.target === root) close(); });
+    return { el: root.querySelector('.sheet'), root, close };
+  };
+
+  // ---------- status look (shared by Home and Games) ----------
+  PH.STATUS_BG = {
+    sunset: 'linear-gradient(135deg,#ff7a59,#ff5fa2)', ocean: 'linear-gradient(135deg,#2e6fd8,#14c99a)', night: 'linear-gradient(135deg,#1b1b2f,#7c6cff)',
+    forest: 'linear-gradient(135deg,#0f9b6b,#a3e635)', royal: 'linear-gradient(135deg,#7c6cff,#c16bff)', rose: 'linear-gradient(135deg,#ff5fa2,#ffb547)',
+    gold: 'linear-gradient(135deg,#f4c430,#ff7a59)', slate: 'linear-gradient(135deg,#3a3a5c,#1a1a2e)' };
+  PH.STATUS_FONT = { sans: 'inherit', serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, Menlo, monospace', script: '"Brush Script MT", "Segoe Script", cursive' };
+  PH.STATUS_FILTER = { none: 'none', bw: 'grayscale(1)', warm: 'sepia(.5) saturate(1.4)', cool: 'hue-rotate(20deg) saturate(1.2) brightness(1.05)', fade: 'contrast(.85) brightness(1.1) saturate(.8)' };
+  // quick text status (used for game achievements)
+  PH.postStatusText = async (groupId, text, bg = 'gold', hours = 24) => {
+    const { error } = await db.from('status_posts').insert({ group_id: groupId, kind: 'text', text_content: text, bg, font: 'sans', hours });
+    if (error) throw new Error(error.message);
+  };
+
+  // ---------- subject symbols (matched by the subject's NAME, not its position) ----------
+  const SUBJ_ICONS = [
+    [/chem/i, '🧪'], [/physic/i, '⚛️'], [/bio|botany|zoology|life science/i, '🧬'], [/stat|probab/i, '📊'],
+    [/math|calcul|algebra|geometry|trigon|numeric|discrete|aptitude|quant|reasoning/i, '📐'],
+    [/data ?struct|algorithm|\bdsa\b|\bdaa\b/i, '🧩'], [/database|dbms|\bsql\b/i, '🗄️'], [/network|\bcn\b|internet/i, '🌐'],
+    [/operating|\bos\b/i, '🖥️'], [/\bai\b|machine learning|artificial|deep learning|\bml\b|data ?science/i, '🤖'],
+    [/web|html|css|javascript/i, '🕸️'], [/cyber|security|crypto/i, '🔐'],
+    [/comput|program|coding|\bc\b|c\+\+|java|python|software|\bit\b|informatics|digital/i, '💻'],
+    [/electr|circuit|\beee\b|\bece\b|signal|power|microprocessor|embedded|vlsi/i, '⚡'], [/electronic/i, '📡'],
+    [/mechan|thermo|machine|fluid|manufactur|\bcad\b|robot/i, '⚙️'], [/civil|structur|survey|concrete|construction/i, '🏗️'],
+    [/environment|\bevs\b|ecology|sustain/i, '🌱'], [/histor/i, '🏛️'], [/geograph/i, '🌍'], [/civic|polity|political|constitution/i, '⚖️'],
+    [/econom/i, '💹'], [/account|financ|commerce|business|management|marketing|entrepreneur/i, '💼'], [/\blaw\b|legal/i, '⚖️'],
+    [/draw|graphics|design|sketch/i, '✏️'], [/yoga|meditat/i, '🧘'], [/physical|sport|\bpe\b|games|fitness/i, '🏃'],
+    [/music/i, '🎵'], [/\bart\b|painting|craft/i, '🎨'], [/commun|soft skill|speaking|presentation/i, '🎤'],
+    [/ethic|value|moral|human/i, '🕊️'], [/telugu|hindi|sanskrit|urdu|tamil|kannada|malayalam|marathi|bengali|language/i, '🗣️'],
+    [/english|grammar|literature|writing|reading/i, '📖'], [/anatomy|physiology|medic|health|nursing/i, '🫀'], [/pharm|drug/i, '💊'],
+    [/agricultur|farming|crop/i, '🌾'], [/social|sociology|psycholog/i, '👥'], [/science|general|gk|knowledge/i, '🔬'],
+    [/lab|practical|workshop/i, '🔬'], [/project|seminar|internship|mini/i, '🛠️'],
+  ];
+  PH.subjectIcon = (name) => { const n = String(name || ''); for (const [re, ic] of SUBJ_ICONS) if (re.test(n)) return ic; return '📘'; };
+
+  // ---------- global back arrow ----------
+  // Inner pages get a round back arrow at the top-left when they have none of their own.
+  // Skipped on: home / index / register / chat / delete-account, tab pages with the bottom nav (their title sits at the top-left), and pages that already show a back or "←" link.
+  PH.ARROW = '<svg class="arw" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  // every round back button that shows the text arrow "←" gets the same centred, thicker symbol
+  const fixArrows = (root) => (root.querySelectorAll ? root.querySelectorAll('button.bk, button.ph-back, button#back, button[aria-label="Back"]') : []).forEach((b) => {
+    if (b.querySelector('svg.arw') || !/^←/.test(b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.nodeValue.trim() : '')) return;
+    b.firstChild.nodeValue = ''; b.insertAdjacentHTML('afterbegin', PH.ARROW); b.classList.add('arw-btn'); });
+  document.addEventListener('DOMContentLoaded', () => { fixArrows(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && fixArrows(n)))).observe(document.body, { childList: true, subtree: true }); });
+  PH.backBtn = () => {
+    const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    if (['home.html', 'index.html', 'register.html', 'chat.html', 'delete-account.html', ''].includes(page)) return;
+    if (document.querySelector('.bottom-nav, .ph-back, .back, [data-back], #back')) return;
+    if ([...document.querySelectorAll('a')].some((a) => /^\s*←/.test(a.textContent))) return;
+    const b = document.createElement('button'); b.className = 'ph-back'; b.type = 'button'; b.setAttribute('aria-label', 'Back'); b.innerHTML = PH.ARROW;
+    b.onclick = () => { if (history.length > 1 && document.referrer) history.back(); else location.href = 'home.html'; };
+    document.body.appendChild(b); document.body.classList.add('has-ph-back');
+  };
+  // run after the page has drawn (pages call PH.nav() during their own start-up)
+  window.addEventListener('load', () => setTimeout(PH.backBtn, 400));
+
+  // ---------- plain line icons (one colour, like WhatsApp) ----------
+  const ICONS = {
+    text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    layout: '<rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-4 8"/>',
+    gallery: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>', doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>'
+  };
+  PH.ICON = (name, size) => `<svg viewBox="0 0 24 24" width="${size || 24}" height="${size || 24}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+
+  // ---------- profile photo: round crop with move + zoom (like WhatsApp). Resolves with a JPEG blob, or null if cancelled ----------
+  PH.cropPhoto = (file) => new Promise((resolve) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); PH.toast('Could not open that photo', 'error'); resolve(null); };
+    img.onload = () => {
+      const ov = document.createElement('div'); ov.className = 'ph-crop';
+      ov.innerHTML = '<div class="pc-top"><button type="button" class="pc-x" id="pcNo">Cancel</button><b>Move and scale</b><span></span></div><div class="pc-stage" id="pcSt"><img alt=""><div class="pc-ring" id="pcRing"></div></div><div class="pc-bar"><input type="range" id="pcZ" min="0" max="100" value="0" aria-label="Zoom"><button type="button" class="btn" id="pcOk">OK</button></div>';
+      document.body.appendChild(ov);
+      const st = ov.querySelector('#pcSt'), im = st.querySelector('img'), ring = ov.querySelector('#pcRing'), zr = ov.querySelector('#pcZ'); im.src = url;
+      const iw = img.naturalWidth, ih = img.naturalHeight; let S = 0, cx = 0, cy = 0, min = 1, sc = 1, tx = 0, ty = 0;
+      const clamp = () => { const hw = (iw * sc) / 2 - S / 2, hh = (ih * sc) / 2 - S / 2; tx = Math.max(-hw, Math.min(hw, tx)); ty = Math.max(-hh, Math.min(hh, ty)); };
+      const place = () => { clamp(); im.style.width = iw * sc + 'px'; im.style.height = ih * sc + 'px'; im.style.left = cx + tx - (iw * sc) / 2 + 'px'; im.style.top = cy + ty - (ih * sc) / 2 + 'px'; };
+      const layout = () => { const r = st.getBoundingClientRect(); S = Math.min(r.width - 40, r.height - 40, 340); cx = r.width / 2; cy = r.height / 2; ring.style.cssText = `width:${S}px;height:${S}px;left:${cx - S / 2}px;top:${cy - S / 2}px`; min = Math.max(S / iw, S / ih); if (sc < min) sc = min; place(); };
+      layout(); sc = min; place(); window.addEventListener('resize', layout);
+      zr.oninput = () => { const prev = sc; sc = min * (1 + (zr.value / 100) * 3); tx *= sc / prev; ty *= sc / prev; place(); };
+      const ptrs = new Map(); let d0 = 0, s0 = 1;
+      st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); s0 = sc; } });
+      st.addEventListener('pointermove', (e) => { if (!ptrs.has(e.pointerId)) return; const p = ptrs.get(e.pointerId);
+        if (ptrs.size === 1) { tx += e.clientX - p[0]; ty += e.clientY - p[1]; }
+        ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+        if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0) { const prev = sc; sc = Math.max(min, Math.min(min * 4, s0 * (d / d0))); tx *= sc / prev; ty *= sc / prev; zr.value = Math.round(((sc / min - 1) / 3) * 100); } }
+        place(); });
+      const up = (e) => { ptrs.delete(e.pointerId); d0 = 0; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+      const done = (blob) => { window.removeEventListener('resize', layout); ov.remove(); URL.revokeObjectURL(url); resolve(blob); };
+      ov.querySelector('#pcNo').onclick = () => done(null);
+      ov.querySelector('#pcOk').onclick = () => {
+        const out = 512, c = document.createElement('canvas'); c.width = c.height = out; const g = c.getContext('2d');
+        const sx = ((iw * sc) / 2 - tx - S / 2) / sc, sy = ((ih * sc) / 2 - ty - S / 2) / sc, sw = S / sc;
+        g.fillStyle = '#000'; g.fillRect(0, 0, out, out); g.drawImage(img, sx, sy, sw, sw, 0, 0, out, out);
+        c.toBlob((b) => done(b), 'image/jpeg', 0.9);
+      };
+    };
+    img.src = url;
+  });
+
+  // ---------- pull the handle down to close any bottom sheet (all pages) ----------
+  (function () {
+    let st = null;
+    document.addEventListener('pointerdown', (e) => {
+      const h = e.target.closest && e.target.closest('.modal .handle'); if (!h) return;
+      const sheet = h.closest('.sheet'), modal = h.closest('.modal'); if (!sheet || !modal) return;
+      st = { sheet, modal, y0: e.clientY, t0: Date.now(), dy: 0, id: e.pointerId }; sheet.style.transition = 'none';
+      try { h.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      st.dy = Math.max(0, e.clientY - st.y0); st.sheet.style.transform = 'translateY(' + st.dy + 'px)';
+      st.modal.style.background = 'rgba(5,5,14,' + Math.max(0.1, 0.82 - st.dy / 500) + ')';
+    });
+    const end = (e) => {
+      if (!st || (e && e.pointerId !== st.id)) return;
+      const { sheet, modal, dy, t0 } = st; st = null; const fast = dy > 40 && Date.now() - t0 < 250;
+      sheet.style.transition = 'transform .22s ease';
+      if (dy > 110 || fast) { sheet.style.transform = 'translateY(105%)'; modal.style.transition = 'opacity .2s'; modal.style.opacity = '0'; setTimeout(() => modal.remove(), 200); }
+      else { sheet.style.transform = ''; modal.style.background = ''; }
+    };
+    document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  })();
+
+  // ---------- count how often each section is opened (used to open the favourite one at start) ----------
+  (function () {
+    const page = (location.pathname.split('/').pop() || '').toLowerCase();
+    if (!['chat.html', 'games.html', 'attendance.html', 'study.html', 'tests.html'].includes(page)) return;
+    try { const u = JSON.parse(localStorage.getItem('ph_usage') || '{}'); u[page] = (u[page] || 0) + 1; localStorage.setItem('ph_usage', JSON.stringify(u)); } catch (_) {}
+  })();
+
+  window.PH = PH;
+})();

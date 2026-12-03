@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Home</title>
+  <script>/* open the section used most often right after the app starts (once per app start; Back comes back to Home) */
+  (function(){try{if(sessionStorage.getItem('ph_fav_done')||localStorage.getItem('ph_fav_off')==='1')return;sessionStorage.setItem('ph_fav_done','1');
+  var u=JSON.parse(localStorage.getItem('ph_usage')||'{}'),best=null,tot=0;for(var k in u){tot+=u[k];if(!best||u[k]>u[best])best=k;}
+  if(best&&tot>=12&&u[best]>=8&&u[best]/tot>=.5)location.href=best;}catch(e){}})();</script>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .strip { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-radius: 26px; }
+    .strip .txt { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .strip .txt.open { -webkit-line-clamp: unset; }
+    .strip .lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 1px; color: var(--accent); text-transform: uppercase; }
+    .star { position: relative; } .star::after { content: '👑'; position: absolute; top: -10px; right: -6px; font-size: 14px; }
+    .heart { border: 0; background: rgba(255,255,255,.07); color: var(--text); border-radius: 14px; padding: 8px 10px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; transition: transform .15s; }
+    .heart.on { background: rgba(255,93,115,.2); color: #ff6b81; } .heart:active { transform: scale(1.25); }
+    .opt-btn { border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; border-radius: 12px; padding: 8px 10px; cursor: pointer; }
+    .gkopts { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 4px; }
+    .gkopts button { text-align: left; font: inherit; font-size: 13.5px; padding: 11px 13px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--text); cursor: pointer; }
+    .gkopts button.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 18%, transparent); }
+    .gkopts button.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, transparent); }
+    .tile { min-height: 200px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; position: relative; overflow: hidden; transition: transform .12s; }
+    .tile:active { transform: scale(.98); }
+    .tile h3 { font-size: 13px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+    .tile .big { font-size: 40px; font-weight: 800; line-height: 1; }
+    .tile .glow { position: absolute; width: 110px; height: 110px; border-radius: 50%; right: -35px; bottom: -35px; filter: blur(14px); opacity: .35; background: var(--c, var(--accent)); pointer-events: none; }
+    .tile > div { position: relative; z-index: 1; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); color: var(--c, var(--accent)); }
+    .elec { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+    .cand { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+    /* time table + exam countdown */
+    .cdchip { display: inline-block; margin-top: 8px; font: inherit; font-size: 11.5px; font-weight: 800; padding: 5px 10px; border-radius: 99px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+    .ttlbl { font-size: 10.5px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+    .tth { margin-bottom: 7px; } .tth b { display: block; font-size: 15px; line-height: 1.15; margin-top: 4px; } .tth span.m { font-size: 11px; color: var(--muted); }
+    .ttg { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .ttc { border-radius: 10px; padding: 6px 6px 5px; background: rgba(255,255,255,.06); border: 1px solid var(--line); min-width: 0; }
+    .ttc b { display: block; font-size: 11.5px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; } .ttc span { display: block; font-size: 9.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ttc.now { border-color: var(--c); background: color-mix(in srgb, var(--c) 20%, transparent); } .ttc.done { opacity: .42; }
+    /* the next class is one big card that fills the visible area; the other subjects start below it (scroll) */
+    #ttBody { scroll-snap-type: y proximity; }
+    .ttsec1 { display: flex; flex-direction: column; }
+    .ttsec1 .ttlbl { flex: none; margin-bottom: 4px; }
+    .ttsec2 { padding-top: 8px; scroll-snap-align: start; }
+    .ttnote { flex: none; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+    .tthero { flex: 1; min-height: 0; margin-bottom: 6px; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 3px; position: relative; overflow: hidden; background: linear-gradient(145deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 10%, transparent)); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent); }
+    .tthero b { font-size: 19px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+    .tthero .tm { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; } .tthero .more { position: absolute; right: 10px; bottom: 6px; font-size: 10.5px; color: var(--muted); }
+    .vote { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); } .vote .vt { font-size: 11.5px; font-weight: 800; margin-bottom: 5px; }
+    .vrow { display: flex; align-items: center; gap: 5px; width: 100%; padding: 3px 0; background: none; border: 0; color: var(--text); font: inherit; font-size: 10.5px; cursor: pointer; text-align: left; } .vrow span { flex: none; width: 70px; white-space: nowrap; }
+    .vrow i { flex: 1; height: 7px; border-radius: 9px; background: rgba(255,255,255,.1); overflow: hidden; } .vrow u { display: block; height: 100%; border-radius: 9px; background: var(--c); transition: width .5s; text-decoration: none; } .vrow b { flex: none; min-width: 14px; text-align: right; } .vrow.on span { font-weight: 800; color: var(--c); }
+    .exgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; }
+    .exchip { border-radius: 10px; padding: 5px 2px; text-align: center; font-size: 10.5px; font-weight: 800; line-height: 1.15; border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); background: color-mix(in srgb, var(--k) 16%, transparent); min-width: 0; overflow: hidden; text-overflow: ellipsis; } .exchip small { display: block; font-size: 9px; font-weight: 600; color: var(--muted); margin-top: 1px; }
+    .ex-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; margin-top: 6px; } .ex-row.done { opacity: .45; text-decoration: line-through; }
+
+    /* status: the card is fully covered by the status; the whole picture stays visible */
+    .st-tile { padding: 0; }
+    /* all four home cards: exactly the same size; extra content scrolls inside the card */
+    .grid2 > .tile { height: 200px; min-height: 200px; }
+    #ttBody, #calBody, #noticeBody { overflow-y: auto; scrollbar-width: none; max-height: 158px; } #ttBody::-webkit-scrollbar, #calBody::-webkit-scrollbar, #noticeBody::-webkit-scrollbar { display: none; }
+    .st-tile h3 { position: absolute; left: 13px; top: 11px; right: 13px; z-index: 4; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.75); }
+    #stBody { position: absolute; inset: 0; }
+    .stprev { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; padding: 40px 12px 30px; text-align: center; font-weight: 700; font-size: 14px; line-height: 1.25; word-break: break-word; background: #14142c; }
+    .stprev::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(0,0,0,.5), transparent 30%, transparent 68%, rgba(0,0,0,.55)); }
+    .stprev.unseen { box-shadow: inset 0 0 0 3px var(--good); }
+    .stprev .stbg { position: absolute; inset: -24px; background-size: cover; background-position: center; filter: blur(16px) brightness(.62) saturate(1.2); }
+    .stprev .stfg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; max-width: none; }
+    .stprev .who { position: absolute; left: 9px; bottom: 7px; z-index: 3; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9); text-align: left; max-width: 62%; }
+    .stprev .stt { position: relative; z-index: 2; color: #fff; }
+    .stempty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px 14px 40px; font-size: 12.5px; color: var(--muted); }
+    .stdots { position: absolute; top: 14px; right: 13px; z-index: 4; display: flex; gap: 3px; } .stdots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); } .stdots i.on { background: #fff; }
+    .stplus { position: absolute; right: 10px; bottom: 10px; z-index: 5; width: 38px; height: 38px; border-radius: 50%; border: 0; font-size: 22px; line-height: 1; color: #fff; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 18px -6px var(--accent); }
+    .sv { position: fixed; inset: 0; z-index: 160; background: #000; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; animation: fadeIn .2s both; }
+    .sv-bars { display: flex; gap: 4px; padding: max(10px, env(safe-area-inset-top)) 10px 6px; position: relative; z-index: 3; } .sv-bars i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; } .sv-bars b { display: block; height: 100%; background: #fff; }
+    .sv-head { display: flex; align-items: center; gap: 10px; padding: 4px 12px; position: relative; z-index: 3; color: #fff; } .sv-head button { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 99px; padding: 8px 12px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .sv-body { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 90px 24px 90px; overflow: hidden; }
+    .sv-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .sv-body .sv-men { position: absolute; left: 0; right: 0; bottom: 110px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 0 16px; }
+    .sv-body .sv-men span { background: rgba(0,0,0,.55); color: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; }
+    .sv-voice { display: grid; gap: 14px; justify-items: center; color: #fff; } .sv-voice .mic { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font-size: 52px; background: linear-gradient(135deg,#ff5fa2,#7c6cff); animation: vpulse 1.4s infinite; } @keyframes vpulse { 70% { box-shadow: 0 0 0 26px rgba(255,95,162,0); } 0% { box-shadow: 0 0 0 0 rgba(255,95,162,.55); } }
+    .sv-body .sk-music { color: #fff; } .sv-body .sk-music b { color: #fff; }
+    .sv-body .t { font-size: clamp(22px, 7vw, 34px); font-weight: 700; line-height: 1.3; color: #fff; word-break: break-word; white-space: pre-wrap; }
+    .sv-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.7)); color: #fff; text-align: center; z-index: 2; font-size: 15px; }
+    .sv.rp .sv-tap { bottom: 128px; } .sv.rp .sv-cap { bottom: 118px; padding-bottom: 14px; }
+    .sv-reply { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.75) 30%); }
+    .sv-emo { display: flex; justify-content: space-around; margin-bottom: 8px; } .sv-emo button { background: none; border: 0; font-size: 24px; cursor: pointer; padding: 2px 6px; transition: transform .12s; } .sv-emo button:active { transform: scale(1.4); }
+    .sv-in { display: flex; gap: 8px; } .sv-in input { flex: 1; border: 1.5px solid rgba(255,255,255,.5); background: rgba(0,0,0,.35); color: #fff; border-radius: 99px; padding: 11px 16px; font: inherit; font-size: 14px; outline: 0; } .sv-in input::placeholder { color: rgba(255,255,255,.7); } .sv-in button { width: 44px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; }
+    .sv-tap { position: absolute; top: 70px; bottom: 0; width: 34%; z-index: 2; } .sv-tap.l { left: 0; } .sv-tap.r { right: 0; width: 66%; }
+    .sv-song { display: inline-block; margin-top: 6px; font-size: 12px; background: rgba(255,255,255,.16); padding: 4px 10px; border-radius: 99px; }
+    .ed-prev { position: relative; border-radius: 20px; min-height: 240px; display: grid; place-items: center; overflow: hidden; background-size: cover; background-position: center; }
+    .ed-prev textarea { background: transparent; border: 0; outline: 0; color: #fff; text-align: center; font-size: 24px; font-weight: 700; width: 100%; height: 100%; min-height: 240px; resize: none; padding: 24px; line-height: 1.3; }
+    .ed-prev textarea::placeholder { color: rgba(255,255,255,.65); }
+    .ed-prev img { width: 100%; max-height: 320px; object-fit: contain; }
+    .swatches { display: flex; gap: 8px; flex-wrap: wrap; } .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; } .swatches button.on { border-color: #fff; }
+
+    /* notice board */
+    .nlist { max-height: 118px; overflow-y: auto; display: grid; gap: 7px; padding-right: 2px; scrollbar-width: thin; }
+    .nrow { display: flex; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.3; align-items: flex-start; } .nrow b { color: var(--c); flex: none; min-width: 16px; }
+    .nrow span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .new { font-style: normal; font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 99px; background: var(--bad); color: #fff; flex: none; margin-top: 1px; }
+
+    /* calendar */
+    .sp-list { display: grid; gap: 4px; font-size: 12.5px; line-height: 1.3; margin-top: 8px; max-height: 76px; overflow-y: auto; }
+    .tile.has-sp { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), var(--card)); border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+    .emblem { position: absolute !important; inset: 0; display: grid; place-items: center; font-size: 96px; opacity: .16; pointer-events: none; z-index: 0 !important; line-height: 1; text-align: center; }
+    .emblem.flick { animation: flicker 1.6s ease-in-out infinite; } @keyframes flicker { 0%,100% { opacity: .25; transform: scale(1); filter: drop-shadow(0 0 10px #ffb547); } 50% { opacity: .42; transform: scale(1.06); filter: drop-shadow(0 0 22px #ff9f1c); } }
+    .cgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cgrid .h { font-size: 11px; color: var(--muted); padding: 4px 0; }
+    .cgrid .d { position: relative; aspect-ratio: 1; display: grid; place-items: center; font-size: 13px; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.04); }
+    .cgrid .d.t { outline: 2px solid var(--accent); } .cgrid .d.sel { background: color-mix(in srgb, var(--accent) 32%, transparent); font-weight: 800; }
+    .cgrid .d i { position: absolute; bottom: 3px; display: flex; gap: 2px; } .cgrid .d i b { width: 5px; height: 5px; border-radius: 50%; }
+    .k-holiday, .k-college_leave { background: #ff5d73; } .k-special_day, .k-fest { background: #3ba9ff; } .k-program { background: #22d39a; } .k-exam { background: #c16bff; }
+    .exhalf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .exh { border-radius: 16px; padding: 10px 12px; min-width: 0; background: color-mix(in srgb, var(--k) 16%, transparent); border: 1.5px solid color-mix(in srgb, var(--k) 60%, transparent); }
+    .exh b { display: block; font-size: 14px; line-height: 1.2; word-break: break-word; } .exh .dt { font-size: 12px; color: var(--muted); margin-top: 3px; } .exh .dl { margin-top: 6px; font-size: 12.5px; font-weight: 800; color: var(--k); }
+    .hollist { max-height: 150px; overflow-y: auto; display: grid; gap: 6px; padding-right: 2px; } .agh { font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
+    /* timetable + calendar cards: one exact page (no peeking of the next items), a faint line shows there is more below */
+    .grid2 > .tile > #ttBody, .grid2 > .tile > #calBody { flex: 1; min-height: 0; max-height: none; margin-top: 8px; scroll-snap-type: y mandatory; }
+    .ttsec1, .calsec1 { position: relative; height: 146px; scroll-snap-align: start; }
+    .ttsec1::after, .calsec1::after { content: ''; position: absolute; left: 24%; right: 24%; bottom: 0; height: 3px; border-radius: 3px; background: rgba(255,255,255,.18); }
+    .ttsec1 { padding-bottom: 9px; } .calsec1 { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-bottom: 9px; }
+    .ttsec2, .calsec2 { padding-top: 10px; scroll-snap-align: start; }
+    .calsp { margin-top: 5px; font-size: 12.5px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .calmore { position: absolute; right: 0; bottom: 8px; font-size: 10.5px; color: var(--muted); }
+    .agh2 { font-size: 10.5px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 2px 0 5px; }
+    .hscroll { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-bottom: 12px; } .hscroll::-webkit-scrollbar { display: none; }
+    .hcard { flex: 0 0 100%; scroll-snap-align: start; border-radius: 14px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 3px; border: 1.5px solid color-mix(in srgb, var(--k) 60%, transparent); background: color-mix(in srgb, var(--k) 16%, transparent); }
+    .hcard b { font-size: 17px; line-height: 1.15; word-break: break-word; } .hcard .dt { font-size: 12px; color: var(--muted); } .hcard .dl { font-size: 12.5px; font-weight: 800; color: var(--k); }
+    .hcard.empty { color: var(--muted); font-size: 12.5px; justify-content: center; min-height: 62px; }
+    .cgrid .d em { position: relative; z-index: 1; font-style: normal; } .cgrid .d .sy { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; opacity: .2; pointer-events: none; }
+    .sv-songchip { margin-top: 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+    .sv-songbox { margin-top: 10px; padding: 10px; border-radius: 16px; background: rgba(0,0,0,.55); }
+    .badge-dot { position: absolute; top: -6px; right: 4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #ff3b57; color: #fff; font-size: 11px; font-weight: 800; display: none; place-items: center; z-index: 3; box-shadow: 0 0 0 3px #0B0B16; } .badge-dot:not(:empty), .badge-dot.on { display: grid; } .badge-dot.on:empty { min-width: 12px; width: 12px; height: 12px; padding: 0; top: -3px; }
+    .lever .badge-dot { top: 50%; right: 16px; transform: translateY(-50%); box-shadow: none; z-index: 3; }
+    .lever .badge-dot.on:empty { top: 50%; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); } .legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+    .typegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .typebtn { display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 800; font-size: 13.5px; padding: 12px; border-radius: 14px; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); transition: all .15s; }
+    .typebtn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; } .typebtn.on { background: var(--c); color: #1a1030; border-color: var(--c); } .typebtn.on i { background: #1a1030; }
+    .notice { padding: 13px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.04); } .notice.pin { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+    .kbadge { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--c) 25%, transparent); color: var(--c); }
+
+    /* birthday */
+    .bcard { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 24px; position: relative; overflow: hidden; background: linear-gradient(135deg, rgba(255,95,162,.35), rgba(124,108,255,.35)); border: 1px solid rgba(255,255,255,.25); }
+    .bcard::before { content: '🎉 🎈 ✨ 🎂 🎊'; position: absolute; top: 4px; right: 12px; font-size: 13px; letter-spacing: 5px; opacity: .6; }
+    .bcard .avatar { border: 3px solid #fff; box-shadow: 0 0 24px rgba(255,255,255,.45); } .blbl { font-size: 10.5px; font-weight: 800; letter-spacing: 1.2px; opacity: .9; }
+    .bday { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; text-align: center; padding: 24px; background: radial-gradient(circle at 50% 20%, #ff5fa2, #7c6cff 55%, #14142c); animation: fadeIn .5s both; overflow: hidden; }
+    .bday .av { --s: 150px; font-size: 52px; border: 5px solid #fff; box-shadow: 0 0 60px rgba(255,255,255,.5); } .bday h1 { font-size: 30px; margin: 18px 0 6px; }
+    .conf { position: absolute; top: -30px; font-size: 24px; animation: fall linear infinite; } @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+    .counter { font-variant-numeric: tabular-nums; }
+
+    /* swipe lever (opens the chart screen) */
+    .lever { position: relative; height: 62px; border-radius: 99px; margin-top: 18px; overflow: hidden; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+    .lever .fill { position: absolute; inset: 0; width: calc(var(--p, 0) * 100%); background: linear-gradient(90deg, var(--accent2), var(--accent)); opacity: .9; left: 0; right: auto; }
+    .lever .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 13.5px; letter-spacing: .4px; pointer-events: none; padding-right: 20px; color: var(--muted); animation: nudge 2s ease-in-out infinite; }
+    @keyframes nudge { 50% { transform: translateX(6px); } }
+    .lever .knob { position: absolute; left: 5px; top: 5px; width: 52px; height: 52px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 22px; display: grid; place-items: center; touch-action: none; cursor: grab; box-shadow: 0 8px 20px -6px var(--accent); z-index: 2; }
+    .lever.go .fill { width: 100%; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-home">
+<main class="app">
+  <header class="row between" style="padding:6px 2px 14px">
+    <div><div class="muted small" id="hello"></div><h1 id="gname">Guildin</h1></div>
+    <a href="profile.html" id="meAv" aria-label="Profile"></a>
+  </header>
+  <div class="stack">
+    <div id="bdayCard" class="stack"></div>
+    <div id="electionCard"></div>
+    <div id="thoughtCard"><div class="skeleton"></div></div>
+    <div id="gkCard"><div class="skeleton"></div></div>
+    <!-- order: Time table | Status  /  Calendar | Notice board -->
+    <div class="grid2">
+      <div class="card tile" id="tTT" style="--c:#14c99a"><h3>Time table <span>➜</span></h3><div id="ttBody"></div><div class="glow"></div></div>
+      <div class="card tile st-tile" id="tStatus" style="--c:#ff5fa2"><h3>Status</h3><div id="stBody"></div><button class="stplus" id="stAdd" type="button" aria-label="Add status">＋</button></div>
+      <div class="card tile" id="tCal" style="--c:#3ba9ff"><h3>Calendar <span>🗓️</span></h3><div id="calBody"></div><div class="glow"></div></div>
+      <div class="card tile" id="tNotice" style="--c:#ffb547"><h3>Notice board <span>📌</span></h3><div id="noticeBody" class="small muted">Loading…</div><div class="glow"></div></div>
+    </div>
+    <!-- swipe from right to left to open the chart screen -->
+    <div class="lever" id="lever"><span class="badge-dot" data-badge="chat"></span><div class="fill"></div><div class="lbl">Swipe to chat ›››</div><button class="knob" id="knob" type="button" aria-label="Swipe right to open chat">❯</button></div>
+    <div class="ad-slot" data-slot="home_bottom"></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="ads.js"></script>
+<script src="status.js"></script>
+<script src="special_days_2026.js"></script>
+<script>
+(async () => {
+  let A = await PH.requireAuth(); if (!A) return;
+  PH.nav('home'); PHAds.mount();
+  try { const c = await PH.context(true); A = { ...A, ctx: c, role: c.role, isStaff: ['admin','cr1','cr2'].includes(c.role), isAdmin: c.role === 'admin', group: c.group }; } catch (_) {}
+  const G = A.group.id, ME = A.user.id, today = PH.todayISO(), esc = PH.esc, db = PH.db;
+  const $ = (s) => document.querySelector(s);
+  const prof = A.ctx.profile || {};
+  $('#gname').textContent = A.group.name;
+  $('#hello').textContent = `Hi ${prof.nickname || prof.full_name || 'there'} 👋`;
+  $('#meAv').innerHTML = PH.avatarHtml(prof.full_name, prof.avatar_path, 46);
+  PH.fillAvatars();
+
+  const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
+  const nowHM = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const isoDow = (iso) => { const d = new Date(iso + 'T00:00:00Z').getUTCDay(); return d === 0 ? 7 : d; };
+  const t5 = (t) => String(t).slice(0, 5);
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
+
+  // shared data
+  let events = [], exams = [], slots = [], subjects = [], special = [], festivals = [];
+  async function loadData() {
+    const [e, x, s, sb, sp, fs] = await Promise.all([
+      db.from('calendar_events').select('*').eq('group_id', G).order('event_date'),
+      db.from('exams').select('*, subjects(name)').eq('group_id', G).order('exam_date'),
+      db.from('timetable_slots').select('id,day_of_week,start_time,end_time,subjects(name)').eq('group_id', G).order('start_time'),
+      db.from('subjects').select('id,name').eq('group_id', G).order('position'),
+      db.from('special_days_global').select('*'),
+      db.from('festival_days').select('*')]);
+    events = e.data || []; exams = x.data || []; slots = s.data || []; subjects = sb.data || []; special = sp.data || []; festivals = fs.data || [];
+  }
+  const evOn = (iso) => events.filter((e) => iso >= e.event_date && iso <= e.end_date);
+  const exOn = (iso) => exams.filter((x) => x.exam_date === iso);
+  // every special day for a date: the class's own, then worldwide, then India (festivals included). Nothing if none.
+  const BUILT = window.GD_SPECIAL || [];      // 350 days from special_days_2026.js: [month, day, title, w|i|f, symbol]
+  const specialsOn = (iso) => {
+    const m = +iso.slice(5, 7), d = +iso.slice(8, 10), y = +iso.slice(0, 4), fixed = special.filter((s) => s.month === m && s.day === d), fest = festivals.filter((f) => f.event_date === iso);
+    const own = evOn(iso).filter((e) => e.kind === 'special_day').map((e) => ({ t: e.title, e: '🎉', r: 'group' }));
+    const bDay = BUILT.filter((b) => b[0] === m && b[1] === d), bFix = bDay.filter((b) => b[3] !== 'f'), bFest = y === 2026 ? bDay.filter((b) => b[3] === 'f') : [];
+    const pick = (r) => { const seen = new Set(), out = [];
+      [...fixed.filter((s) => (s.region || 'world') === r).map((s) => ({ t: s.title, e: s.emblem, r })), ...fest.filter((f) => f.region === r).map((f) => ({ t: f.title, e: f.emblem, r, fest: true })),
+        ...bFix.filter((b) => (b[3] === 'w' ? 'world' : 'india') === r).map((b) => ({ t: b[2], e: b[4], r })), ...(r === 'india' ? bFest.map((b) => ({ t: b[2], e: b[4], r, fest: true })) : [])]
+        .forEach((x) => { const k = (x.t || '').toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(x); } });
+      return out.sort((a, b) => a.t.localeCompare(b.t)); };
+    return [...own, ...pick('world'), ...pick('india')];
+  };
+
+  // =============== ELECTION ===============
+  async function renderElection() {
+    const el = $('#electionCard'); let st;
+    try { st = await PH.rpc('election_state', { p_group: G }); } catch (_) { return; }
+    if (st.phase === 'closed') { el.innerHTML = ''; return; }
+    const left = (iso) => { const ms = new Date(iso) - Date.now(); if (ms <= 0) return '0m'; const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000); return h ? `${h}h ${m}m` : `${m}m`; };
+    let body = '';
+    if (st.phase === 'waiting') body = `<h3>🗳️ CR election</h3><p class="muted small" style="margin-top:6px">Starts automatically when everyone joins — <b>${st.joined}/${st.needed}</b> joined so far.${A.isStaff && A.group.invite_code ? ` Invite code: <b>${esc(A.group.invite_code)}</b>` : ''}</p>${st.can_start ? '<p class="muted small" style="margin-top:6px">80% of your class has joined, so you can start the election now.</p><button class="btn" id="startEl" style="margin-top:10px" type="button">Start the CR election</button>' : ''}`;
+    else {
+      const cands = st.candidates.map((c) => `<div class="cand">${PH.avatarHtml(c.name, c.avatar_path, 38)}<b class="grow">${esc(c.name)}</b>${st.phase === 'voting' ? (st.my_vote ? (st.my_vote === c.user_id ? '<span class="badge">Your vote ✓</span>' : '') : `<button class="btn small" data-vote="${c.user_id}">Vote</button>`) : ''}</div>`).join('');
+      body = st.phase === 'nominations'
+        ? `<h3>🗳️ CR nominations open</h3><p class="muted small" style="margin:6px 0">First 5 candidates only · closes in ${left(st.nominations_close_at)}</p>${cands || '<p class="muted small">No candidates yet.</p>'}${!A.isAdmin && !st.i_am_candidate && st.candidates.length < 5 ? '<button class="btn" id="nomBtn" style="margin-top:10px">Nominate me as CR</button>' : ''}`
+        : `<h3>🗳️ Vote for your CR</h3><p class="muted small" style="margin:6px 0">Most votes → CR1, second → CR2 · closes in ${left(st.voting_close_at)}</p>${cands}`;
+    }
+    el.innerHTML = `<div class="card elec fade-in">${body}</div>`; PH.fillAvatars(el);
+    const se = $('#startEl'); if (se) se.onclick = () => { if (confirm('Start the CR election now? Students who have not joined yet will not be able to stand or vote until they join.')) guard(async () => { await PH.rpc('start_election_now', { p_group: G }); PH.toast('Election started', 'success'); renderElection(); }); };
+    const nb = $('#nomBtn'); if (nb) nb.onclick = () => guard(async () => { await PH.rpc('nominate_myself', { p_group: G }); PH.toast('You are nominated!', 'success'); renderElection(); });
+    el.querySelectorAll('[data-vote]').forEach((b) => (b.onclick = () => guard(async () => { await PH.rpc('cast_vote', { p_group: G, p_candidate: b.dataset.vote }); PH.toast('Vote cast ✓', 'success'); renderElection(); })));
+  }
+
+  // =============== DAILY THOUGHT ===============
+  async function renderThought() {
+    const el = $('#thoughtCard'); const t = await PH.rpc('get_today_thought', { p_group: G });
+    if (t.post) {
+      const p = t.post;
+      el.innerHTML = `<div class="card strip fade-in">${PH.avatarHtml(p.author.name, p.author.avatar_path, 44)}
+        <div><div class="lbl">Thought · ${esc(p.author.name)}</div><div class="txt" id="thTxt">“${esc(p.body)}”</div></div>
+        <button class="heart ${p.liked_by_me ? 'on' : ''}" id="likeBtn" ${p.author.id === ME ? 'disabled' : ''}>${p.liked_by_me ? '❤️' : '🤍'} <span id="lk">${p.likes}</span></button></div>`;
+      $('#thTxt').onclick = (e) => e.target.classList.toggle('open');
+      $('#likeBtn').onclick = () => guard(async () => { const on = await PH.rpc('toggle_thought_like', { p_thought: p.id }); const n = +$('#lk').textContent + (on ? 1 : -1); $('#lk').textContent = n; $('#likeBtn').className = 'heart ' + (on ? 'on' : ''); $('#likeBtn').firstChild.textContent = on ? '❤️ ' : '🤍 '; });
+    } else if (t.my_turn) {
+      el.innerHTML = `<div class="card stack fade-in"><div class="lbl" style="color:var(--accent);font-weight:800;font-size:11px;letter-spacing:1px">✨ TODAY IS YOUR TURN</div>
+        <textarea class="input" id="thIn" maxlength="300" placeholder="Share a thought or quote for your class…"></textarea><button class="btn" id="thPost">Post thought</button></div>`;
+      $('#thPost').onclick = () => guard(async () => { const v = $('#thIn').value.trim(); if (!v) return PH.toast('Write something first', 'error'); await PH.rpc('post_thought', { p_group: G, p_body: v }); PH.toast('Posted!', 'success'); renderThought(); });
+    } else {
+      const u = t.turn_user;
+      el.innerHTML = `<div class="card strip fade-in">${u ? PH.avatarHtml(u.name, u.avatar_path, 44) : '<span></span>'}<div><div class="lbl">Thought of the day</div><div class="txt muted">Waiting for ${esc(u ? u.name : 'a classmate')} to share today's thought…</div></div></div>`;
+    }
+    PH.fillAvatars(el);
+  }
+
+  // =============== DAILY GK ===============
+  async function renderGK() {
+    const el = $('#gkCard'); const g = await PH.rpc('get_today_gk', { p_group: G });
+    if (g.post) {
+      const p = g.post; let open = false;
+      const draw = () => {
+        const opts = p.options.map((o, i) => { let cls = ''; if (p.correct_index != null) cls = i === p.correct_index ? 'right' : (i === p.selected_index ? 'wrong' : ''); return `<button class="${cls}" data-i="${i}" ${p.answered || p.is_mine ? 'disabled' : ''}>${String.fromCharCode(65 + i)}. ${esc(o)}</button>`; }).join('');
+        el.innerHTML = `<div class="card strip fade-in">${PH.avatarHtml(p.author.name, p.author.avatar_path, 44)}
+          <div><div class="lbl">GK · ${esc(p.author.name)}</div><div class="txt open">${esc(p.question)}</div></div>
+          <button class="opt-btn" id="gkTgl">options ${open ? '▴' : '▾'}</button>
+          ${open ? `<div class="gkopts">${opts}${p.correct_index != null && p.explanation ? `<p class="muted small">💡 ${esc(p.explanation)}</p>` : ''}${p.is_mine ? `<p class="muted small">Your question · ${p.answers_count} answered</p>` : ''}${p.answered ? `<p class="small" style="font-weight:700;color:${p.is_correct ? 'var(--good)' : 'var(--bad)'}">${p.is_correct ? '✅ Correct!' : '❌ Not quite'}</p>` : ''}</div>` : ''}</div>`;
+        PH.fillAvatars(el);
+        $('#gkTgl').onclick = () => { open = !open; draw(); };
+        el.querySelectorAll('.gkopts button').forEach((b) => (b.onclick = () => guard(async () => {
+          const r = await PH.rpc('answer_gk', { p_gk: p.id, p_selected: +b.dataset.i });
+          Object.assign(p, { answered: true, selected_index: +b.dataset.i, is_correct: r.is_correct, correct_index: r.correct_index, explanation: r.explanation }); draw(); })));
+      };
+      draw();
+    } else if (g.my_turn) {
+      // type the question + 4 options, THEN choose the correct answer (nobody else can see which one you chose)
+      el.innerHTML = `<div class="card stack fade-in"><div style="color:var(--accent);font-weight:800;font-size:11px;letter-spacing:1px">🧠 TODAY IS YOUR TURN · GK QUESTION</div>
+        <input class="input" id="gkQ" maxlength="300" placeholder="Your GK question" />
+        ${[0, 1, 2, 3].map((i) => `<input class="input gko" data-i="${i}" maxlength="100" placeholder="Option ${String.fromCharCode(65 + i)}" />`).join('')}
+        <div style="font-weight:700;font-size:13.5px">✅ Select the correct answer</div>
+        <div class="chips" id="gkC">${[0, 1, 2, 3].map((i) => `<button class="chip" type="button" data-c="${i}">${String.fromCharCode(65 + i)}</button>`).join('')}</div>
+        <p class="muted small">Only you can see which option is correct. Others find out after they answer.</p>
+        <input class="input" id="gkE" maxlength="500" placeholder="Short explanation (optional)" />
+        <button class="btn" id="gkPost">Post question</button></div>`;
+      let correct = null; const chips = el.querySelectorAll('#gkC .chip');
+      chips.forEach((c) => (c.onclick = () => { correct = +c.dataset.c; chips.forEach((x) => x.classList.toggle('on', x === c)); }));
+      el.querySelectorAll('.gko').forEach((inp) => (inp.oninput = () => { const v = inp.value.trim(); chips[+inp.dataset.i].textContent = String.fromCharCode(65 + +inp.dataset.i) + (v ? ' · ' + (v.length > 12 ? v.slice(0, 12) + '…' : v) : ''); }));
+      $('#gkPost').onclick = () => guard(async () => {
+        const q = $('#gkQ').value.trim(), os = [...el.querySelectorAll('.gko')].map((i) => i.value.trim());
+        if (q.length < 5 || os.some((o) => !o)) return PH.toast('Fill the question and all 4 options', 'error');
+        if (correct === null) return PH.toast('Select the correct answer', 'error');
+        await PH.rpc('post_gk', { p_group: G, p_question: q, p_options: os, p_correct: correct, p_explanation: $('#gkE').value.trim() || null });
+        PH.toast('Posted!', 'success'); renderGK(); });
+    } else {
+      const u = g.turn_user;
+      el.innerHTML = `<div class="card strip fade-in">${u ? PH.avatarHtml(u.name, u.avatar_path, 44) : '<span></span>'}<div><div class="lbl">GK question</div><div class="txt muted">Waiting for ${esc(u ? u.name : 'a classmate')} to post today's GK…</div></div></div>`;
+      PH.fillAvatars(el);
+    }
+  }
+
+  // =============== TIME TABLE ===============
+  // today's full timetable (2 per row) -> after the last class: tomorrow's. Exam days show the papers instead; after the exams the class votes.
+  const series = () => { const m = {}; exams.forEach((x) => { (m[x.exam_name] = m[x.exam_name] || []).push(x); }); return Object.entries(m).map(([name, list]) => ({ name, list, start: list.map((x) => x.exam_date).sort()[0], end: list.map((x) => x.exam_date).sort().slice(-1)[0] })).sort((a, b) => a.start.localeCompare(b.start)); };
+  const colorFor = (d) => (d > 14 ? '#22d39a' : d > 7 ? '#ffb547' : d > 3 ? '#3ba9ff' : '#ff5d73');
+  const ttDay = (iso) => slots.filter((x) => x.day_of_week === isoDow(iso)).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const mins = (t) => { const [h, m] = t5(t).split(':').map(Number); return h * 60 + m; };
+  const nowMin = () => mins(nowHM());
+  const exStart = (x) => (x.start_time ? mins(x.start_time) : 9 * 60);
+  const exEnd = (x) => (x.end_time ? mins(x.end_time) : x.start_time ? mins(x.start_time) + 180 : 18 * 60);
+  const exTime = (x) => (x.start_time ? t5(x.start_time) + (x.end_time ? '–' + t5(x.end_time) : '') : 'today');
+  const dayName = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long' });
+  const VOTES = [['very_good', '😄', 'Very good'], ['good', '🙂', 'Good'], ['bad', '😕', 'Bad'], ['very_bad', '😣', 'Very bad']];
+  let exSum = [], exBy = {};
+  async function loadExSum() { try { exSum = await PH.rpc('exam_series_summary', { p_group: G }); } catch (_) { exSum = []; } exBy = {}; exSum.forEach((x) => (exBy[x.exam_name] = x)); }
+  function dayState(iso) {
+    const ex = exams.filter((x) => x.exam_date === iso).sort((a, b) => exStart(a) - exStart(b));
+    if (ex.length) return { type: 'exam', ex };
+    if (series().some((s) => iso >= s.start && iso <= s.end)) return { type: 'examgap' };
+    const hol = evOn(iso).find((e) => e.kind === 'holiday' || e.kind === 'college_leave');
+    if (hol) return { type: 'off', title: hol.title };
+    const list = ttDay(iso); return list.length ? { type: 'class', list } : { type: 'none' };
+  }
+  function voteBlocks(n) {
+    return series().filter((s) => { const last = Math.max(...s.list.filter((x) => x.exam_date === s.end).map(exEnd)); return (s.end < today || (s.end === today && n >= last)) && daysBetween(s.end, today) <= 3; })
+      .map((s) => { const sm = exBy[s.name] || {}, mx = Math.max(1, ...VOTES.map((v) => sm[v[0]] || 0));
+        return `<div class="vote" data-ex="${esc(s.name)}"><div class="vt">⭐ How was ${esc(s.name)}?</div>${VOTES.map(([k, e, l]) => `<button class="vrow ${sm.my_rating === k ? 'on' : ''}" data-r="${k}" type="button"><span>${e} ${l}</span><i><u style="width:${((sm[k] || 0) / mx) * 100}%"></u></i><b>${sm[k] || 0}</b></button>`).join('')}</div>`; }).join('');
+  }
+  function renderTT() {
+    const el = $('#ttBody'), n = nowMin(), live = (s) => s.type === 'class' || s.type === 'exam';
+    const over = (s) => (s.type === 'class' ? n >= Math.max(...s.list.map((x) => mins(x.end_time))) : n >= Math.max(...s.ex.map(exEnd)));
+    let st = dayState(today), label = 'Today', fut = false, note = '';
+    if (!(live(st) && !over(st))) {
+      note = st.type === 'off' ? `🎉 ${esc(st.title)} · no classes today` : st.type === 'examgap' ? '📝 Exam time · no classes today' : st.type === 'none' ? 'No classes today' : st.type === 'exam' ? "Today's exams are done 👏" : 'Classes are over ✅';
+      st = null;
+      for (let k = 1; k <= 14; k++) { const d = addDays(today, k), s2 = dayState(d); if (live(s2)) { st = s2; label = k === 1 ? 'Tomorrow' : dayName(d); fut = true; break; } }
+    }
+    const noteH = note ? `<div class="ttnote">${note}</div>` : '';
+    let sec1 = '', sec2 = '';
+    if (st) {
+      const isEx = st.type === 'exam', items = isEx ? st.ex : st.list;
+      const S = (x) => (isEx ? exStart(x) : mins(x.start_time)), E = (x) => (isEx ? exEnd(x) : mins(x.end_time)), nm = (x) => x.subjects.name, tm = (x) => (isEx ? exTime(x) : t5(x.start_time) + '–' + t5(x.end_time));
+      let hero, tag;
+      if (fut) { hero = items[0]; tag = isEx ? 'FIRST EXAM' : 'FIRST CLASS'; }
+      else { const cur = items.find((x) => S(x) <= n && n < E(x)), nxt = items.find((x) => S(x) > n); hero = cur || nxt || items[0]; tag = cur ? 'NOW' : 'UP NEXT'; }
+      const rest = items.filter((x) => x !== hero);
+      const lbl = fut ? esc(label) + (isEx ? "'s exams" : "'s classes") : isEx ? 'Exam today' : 'Today';
+      // ONE big card for the next class; the other subjects start below it (scroll down)
+      sec1 = `${noteH}<div class="ttlbl">${lbl}</div><div class="tthero"><span class="badge">${tag}</span><b>${esc(nm(hero))}</b><span class="tm">${tm(hero)}${isEx ? ' · All the best! 🍀' : ''}</span>${rest.length ? `<span class="more">${rest.length} more ▾</span>` : ''}</div>`;
+      sec2 = rest.length ? `<div class="ttlbl">${isEx ? 'Other exams' : 'Then'}</div><div class="ttg">${rest.map((x) => `<div class="ttc ${!fut && E(x) <= n ? 'done' : ''}"><b>${esc(nm(x))}</b><span>${tm(x)}</span></div>`).join('')}</div>${isEx && fut ? '<div class="small" style="margin-top:7px">📖 Prepare well!</div>' : ''}` : '';
+    } else sec1 = noteH;
+    const body = (sec1 ? `<div class="ttsec1">${sec1}</div>` : '') + (sec2 || voteBlocks(n) ? `<div class="ttsec2">${sec2}${voteBlocks(n)}</div>` : '');
+    el.innerHTML = body || '<div class="muted small">No classes.</div>'; fitSec(el);
+  }
+  $('#ttBody').addEventListener('click', (e) => { const b = e.target.closest('.vrow'); if (!b) return; e.stopPropagation();
+    guard(async () => { await PH.rpc('vote_exam_series', { p_group: G, p_exam_name: b.closest('.vote').dataset.ex, p_rating: b.dataset.r }); await loadExSum(); renderTT(); renderCalTile(); PH.toast('Thanks for your opinion ✓', 'success'); }); });
+  $('#tTT').onclick = () => {
+    let d = Math.min(6, isoDow(today));
+    const s = PH.sheet(`<div class="row between"><h2>Time table</h2>${A.isStaff ? '<a class="btn small" href="timetable.html">📸 Update</a>' : ''}</div><div class="chips" id="ttDays" style="margin:12px 0"></div><div id="ttList" class="stack"></div>`);
+    const draw = () => {
+      s.el.querySelector('#ttDays').innerHTML = ['Mon','Tue','Wed','Thu','Fri','Sat'].map((n, i) => `<button class="chip ${i + 1 === d ? 'on' : ''}" data-d="${i + 1}">${n}</button>`).join('');
+      const list = slots.filter((x) => x.day_of_week === d).sort((a, b) => a.start_time.localeCompare(b.start_time));
+      s.el.querySelector('#ttList').innerHTML = list.length ? list.map((x) => `<div class="notice row"><b class="grow">${esc(x.subjects.name)}</b><span class="muted small">${t5(x.start_time)} – ${t5(x.end_time)}</span></div>`).join('') : '<div class="empty muted">No classes</div>';
+    };
+    draw(); s.el.addEventListener('click', (e) => { const c = e.target.closest('[data-d]'); if (c) { d = +c.dataset.d; draw(); } });
+  };
+  // =============== STATUS (WhatsApp-style; composer lives in status.js) ===============
+  let feed = [], prevI = 0, prevTimer = null, members = [], nameOf = {};
+  const SK = window.StatusKit, FILT = PH.STATUS_FILTER;
+  async function loadMembers() { try { members = (await PH.rpc('group_members_public', { p_group: G })).map((p) => ({ user_id: p.user_id, name: p.nickname || p.full_name, avatar_path: p.avatar_path })); } catch (_) { members = []; } nameOf = {}; members.forEach((m) => (nameOf[m.user_id] = m.name)); }
+  async function loadFeed() { try { feed = await PH.rpc('status_feed', { p_group: G }); } catch (_) { feed = []; } renderStatusTile(); }
+  const STATUS_LIMIT = 3;   // statuses a student can add per day (the server enforces the same number)
+  const istDate = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(iso));
+  const myToday = () => { const u = feed.find((x) => x.mine); return u ? u.items.filter((i) => istDate(i.created_at) === today).length : 0; };
+  const updatePlus = () => { $('#stAdd').style.display = myToday() >= STATUS_LIMIT ? 'none' : ''; };
+  const statusDur = (it) => (it.kind === 'video' ? Math.min(31, (it.duration_s || 15) + 1) * 1000 : it.kind === 'voice' ? Math.min(31, (it.duration_s || 10) + 1) * 1000 : it.kind === 'music' ? 20000 : 5000);
+  const plain = (it) => (it.kind === 'text' ? it.text : it.kind === 'voice' ? '🎙️ Voice status' : it.kind === 'video' ? 'Video status' : it.kind === 'music' ? '🎵 ' + (it.link_title || it.link_provider || 'Music') : it.caption || '📷 Photo');
+  function previewHtml(c) {
+    const it = c.it, txt = it.kind === 'text', img = it.kind === 'image';
+    const bg = txt ? `style="background:${SK.bgCss(it.bg)};${SK.fontCss(it.font)}"` : it.kind === 'video' ? 'style="background:linear-gradient(135deg,#1b1b2f,#3a3a5c)"' : it.kind === 'voice' ? 'style="background:linear-gradient(135deg,#ff5fa2,#7c6cff)"' : it.kind === 'music' ? 'style="background:linear-gradient(135deg,#1b1b2f,#3a3a5c)"' : '';
+    const inner = txt ? `<div class="stt">${esc(it.text).slice(0, 110)}</div>` : img ? '<div class="stbg"></div><img class="stfg" alt="" />'
+      : it.kind === 'video' ? `<div class="stt"><div>${PH.ICON('camera', 34)}</div><div style="font-size:12.5px">Video status</div></div>` : it.kind === 'voice' ? '<div class="stt" style="font-size:38px">🎙️<div style="font-size:12.5px">Voice status</div></div>' : `<div class="stt"><div style="font-size:34px">🎵</div><div style="font-size:12.5px">${esc((it.link_title || it.link_provider || 'Music').slice(0, 60))}</div></div>`;
+    return `<div class="stprev fade-in ${c.unseen ? 'unseen' : ''}" ${bg} data-p="${img ? esc(it.image_path) : ''}" data-f="${esc(it.filter || 'none')}">${inner}
+      <div class="who">${PH.avatarHtml(c.u.name, c.u.avatar_path, 20)}<span>${c.mine ? 'My status' : esc(c.u.name)}</span></div></div>`;
+  }
+  function renderStatusTile() {
+    const el = $('#stBody'); clearInterval(prevTimer); updatePlus();
+    if (!feed.length) { el.innerHTML = '<div class="stempty">No status yet.<br/>Tap ＋ to share a photo, text, voice or music with your class.</div>'; return; }
+    const cards = feed.map((u) => ({ u: u.user, it: u.items[u.items.length - 1], unseen: u.unseen, mine: u.mine }));
+    const draw = () => {
+      const k = prevI % cards.length, c = cards[k];
+      el.innerHTML = previewHtml(c) + (cards.length > 1 ? `<div class="stdots">${cards.slice(0, 8).map((_, j) => `<i class="${j === k % 8 ? 'on' : ''}"></i>`).join('')}</div>` : '');
+      const box = el.querySelector('.stprev'); PH.fillAvatars(box);
+      if (box.dataset.p) PH.signedUrl('status-media', box.dataset.p).then((u) => { if (!u) return; const bgEl = box.querySelector('.stbg'), im = box.querySelector('.stfg'); if (bgEl) bgEl.style.backgroundImage = `url("${u}")`; if (im) { im.src = u; im.style.filter = FILT[box.dataset.f] || 'none'; } });
+    };
+    draw(); if (cards.length > 1) prevTimer = setInterval(() => { prevI++; draw(); }, 3000);
+  }
+  $('#tStatus').onclick = (e) => { if (e.target.closest('#stAdd')) return; if (!feed.length) return addStatus(); const k = feed.findIndex((u) => u.unseen); openViewer(k >= 0 ? k : 0); };
+  $('#stAdd').onclick = (e) => { e.stopPropagation(); addStatus(); };
+  function addStatus() { SK.open({ G, ME, db, members, onPosted: loadFeed }); }
+
+  function openViewer(startU) {
+    let u = startU, i = 0, elapsed = 0, paused = false, raf = 0, audio = null, closed = false, DUR = 5000;
+    const ov = document.createElement('div'); ov.className = 'sv'; document.body.appendChild(ov);
+    const reply = async (U, it, text) => { await PH.rpc('chat_send', { p_group: G, p_to: U.user.id, p_body: `↩️ Status · “${String(plain(it)).slice(0, 60)}”\n${text}`.slice(0, 1000), p_mood: null, p_image: null }); };
+    const stopAudio = () => { if (audio) { audio.pause(); audio = null; } };
+    const close = () => { closed = true; cancelAnimationFrame(raf); stopAudio(); ov.remove(); loadFeed(); };
+    const next = () => { i++; if (i >= feed[u].items.length) { u++; i = 0; } if (u >= feed.length) return close(); show(); };
+    const prev = () => { i--; if (i < 0) { u--; if (u < 0) { u = 0; i = 0; } else i = feed[u].items.length - 1; } show(); };
+    function show() {
+      cancelAnimationFrame(raf); stopAudio(); elapsed = 0; const U = feed[u], it = U.items[i]; DUR = statusDur(it);
+      const bg = it.kind === 'text' ? `background:${SK.bgCss(it.bg)};${SK.fontCss(it.font)}` : it.kind === 'voice' ? 'background:linear-gradient(135deg,#ff5fa2,#7c6cff)' : it.kind === 'music' ? 'background:linear-gradient(135deg,#1b1b2f,#3a3a5c)' : '';
+      const body = it.kind === 'text' ? `<div class="t">${esc(it.text)}</div>` : it.kind === 'voice' ? `<div class="sv-voice"><div class="mic">🎙️</div><b>Voice status · ${it.duration_s || ''}s</b></div>` : it.kind === 'music' ? SK.musicHtml(it) : it.kind === 'video' ? '<video playsinline controls style="width:100%;height:100%;object-fit:contain;background:#000"></video>' : '<img alt="" />';
+      const songChip = it.link_url && it.kind !== 'music' ? `<button type="button" class="sv-songchip" id="svSong">♪ ${esc(it.link_title || it.link_provider || 'Song')}</button>` : '';
+      const men = (it.mentions || []).map((id) => nameOf[id]).filter(Boolean);
+      const cap = it.kind === 'image' || it.kind === 'music' || it.kind === 'video' || it.link_url ? it.caption : null;
+      ov.innerHTML = `<div class="sv-bars">${U.items.map((_, k) => `<i><b style="width:${k < i ? 100 : 0}%"></b></i>`).join('')}</div>
+        <div class="sv-head">${PH.avatarHtml(U.user.name, U.user.avatar_path, 38)}<div class="grow"><b>${U.mine ? 'My status' : esc(U.user.name)}</b><div class="small" style="opacity:.8">${ago(it.created_at)}</div></div>
+          ${U.mine ? `<button id="svEye">👁 ${it.views || 0}</button>${myToday() < STATUS_LIMIT ? '<button id="svAdd">＋</button>' : ''}<button id="svDel">🗑</button>` : ''}<button id="svX">✕</button></div>
+        <div class="sv-body" style="${bg}">${body}${men.length ? `<div class="sv-men">${men.map((n) => `<span>@${esc(n)}</span>`).join('')}</div>` : ''}</div>
+        ${cap || songChip || (it.kind === 'image' && it.audio_path) ? `<div class="sv-cap">${cap ? esc(cap) : ''}${songChip}${it.audio_path && it.kind === 'image' ? `<div><span class="sv-song">🎵 ${esc(it.audio_name || 'Song')}</span></div>` : ''}</div>` : ''}
+        ${U.mine ? '' : `<div class="sv-reply"><div class="sv-emo">${['❤️', '😂', '😮', '😢', '🙏', '👍'].map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div><div class="sv-in"><input id="svIn" maxlength="300" placeholder="Reply to ${esc(U.user.name)}…" autocomplete="off" /><button id="svSend" type="button" aria-label="Send reply">➤</button></div></div>`}
+        <div class="sv-tap l"></div><div class="sv-tap r"></div>`;
+      ov.classList.toggle('rp', !U.mine);
+      PH.fillAvatars(ov);
+      if (it.kind === 'video') PH.signedUrl('status-media', it.video_path).then((url) => { const v = ov.querySelector('.sv-body video'); if (v && url) { v.src = url; v.play().catch(() => {}); } });
+      { const sb = ov.querySelector('#svSong'); if (sb) sb.onclick = () => { paused = true; const box = document.createElement('div'); box.className = 'sv-songbox'; box.innerHTML = SK.musicHtml(it) + '<button type="button" class="btn small ghost" id="svSongX" style="margin-top:8px">Close</button>'; sb.replaceWith(box); box.querySelector('#svSongX').onclick = () => { box.remove(); paused = false; }; }; }
+      if (it.kind === 'image') PH.signedUrl('status-media', it.image_path).then((url) => { const im = ov.querySelector('.sv-body img'); if (im && url) { im.src = url; im.style.filter = FILT[it.filter] || 'none'; } });
+      if (it.audio_path) PH.signedUrl('status-media', it.audio_path).then((url) => { if (url && !closed) { audio = new Audio(url); audio.loop = it.kind !== 'voice'; audio.play().catch(() => {}); } });
+      if (it.kind === 'music') paused = false;
+      if (!U.mine && !it.seen) { it.seen = true; PH.rpc('view_status', { p_status: it.id }).catch(() => {}); U.unseen = U.items.some((x) => !x.seen); }
+      ov.querySelector('#svX').onclick = close;
+      const addB = ov.querySelector('#svAdd'); if (addB) addB.onclick = () => { close(); addStatus(); };
+      const inp = ov.querySelector('#svIn');
+      if (inp) {
+        const send = (text) => guard(async () => { if (!text) return; await reply(U, it, text); inp.value = ''; inp.blur(); paused = false; PH.toast('Reply sent ✓', 'success'); });
+        inp.onfocus = () => (paused = true); inp.onblur = () => (paused = false);
+        inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); send(inp.value.trim()); } };
+        ov.querySelector('#svSend').onclick = () => send(inp.value.trim());
+        ov.querySelectorAll('.sv-emo button').forEach((b) => (b.onclick = () => send(b.dataset.e)));
+      }
+      const eye = ov.querySelector('#svEye'); if (eye) eye.onclick = () => guard(async () => { const v = await PH.rpc('status_viewers', { p_status: it.id }); paused = true;
+        const s = PH.sheet(`<h2>👁 Viewed by ${v.length}</h2>${v.length ? v.map((x) => `<div class="cand">${PH.avatarHtml(x.user.name, x.user.avatar_path, 36)}<b class="grow">${esc(x.user.name)}</b><span class="muted small">${ago(x.at)}</span></div>`).join('') : '<p class="muted">No views yet.</p>'}`); PH.fillAvatars(s.el);
+        const iv = setInterval(() => { if (!document.body.contains(s.root)) { paused = false; clearInterval(iv); } }, 200); });
+      const del = ov.querySelector('#svDel'); if (del) del.onclick = () => { paused = true; if (!confirm('Delete this status?')) { paused = false; return; } guard(async () => { const r = await db.from('status_posts').delete().eq('id', it.id); if (r.error) throw r.error; U.items.splice(i, 1); if (!U.items.length) { feed.splice(u, 1); if (u >= feed.length) return close(); i = 0; } else if (i >= U.items.length) i = 0; paused = false; show(); }); };
+      let last = performance.now();
+      const tick = (now) => { if (closed) return; if (!paused) elapsed += now - last; last = now; const b = ov.querySelectorAll('.sv-bars b')[i]; if (b) b.style.width = Math.min(100, (elapsed / DUR) * 100) + '%'; if (elapsed >= DUR) return next(); raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+      [['.sv-tap.l', prev], ['.sv-tap.r', next]].forEach(([sel, fn]) => { const z = ov.querySelector(sel); let t0 = 0; z.onpointerdown = () => { t0 = Date.now(); paused = true; }; z.onpointerup = () => { paused = false; if (Date.now() - t0 < 250) fn(); }; z.onpointerleave = () => { paused = false; }; });
+    }
+    let sy = null; ov.addEventListener('touchstart', (e) => (sy = e.touches[0].clientY), { passive: true }); ov.addEventListener('touchend', (e) => { if (sy != null && e.changedTouches[0].clientY - sy > 90) close(); sy = null; });
+    show();
+  }
+
+  // =============== NOTICE BOARD ===============
+  async function loadNotices() {
+    const { data } = await db.from('notices').select('*').eq('group_id', G).order('pinned', { ascending: false }).order('created_at', { ascending: true });
+    return (data || []).filter((n) => !n.expires_at || new Date(n.expires_at) > new Date());
+  }
+  const isNew = (n) => Date.now() - new Date(n.created_at) < 86400000;
+  async function renderNoticeTile() {
+    const list = await loadNotices();
+    $('#noticeBody').innerHTML = list.length
+      ? `<div class="nlist">${list.map((n, i) => `<div class="nrow"><b>${i + 1}.</b><span>${n.pinned ? '📌 ' : ''}${esc(n.title)}</span>${isNew(n) ? '<i class="new">NEW</i>' : ''}</div>`).join('')}</div><div class="muted small" style="margin-top:6px">${list.length} notice${list.length > 1 ? 's' : ''} · tap to open all</div>` : 'No notices yet.';
+  }
+  $('#tNotice').onclick = () => guard(async () => {
+    const list = await loadNotices();
+    const s = PH.sheet(`<h2>📌 Notice board</h2><div class="stack" style="margin-top:12px" id="nList"></div>
+      ${A.isStaff ? `<div class="card stack" style="margin-top:14px"><h3>Post a notice</h3><input class="input" id="nT" maxlength="120" placeholder="Title" /><textarea class="input" id="nB" maxlength="2000" placeholder="Details (optional)"></textarea>
+        <label class="row small muted"><input type="checkbox" id="nP"/> Pin to top</label><button class="btn" id="nGo">Post notice</button></div>` : ''}`);
+    const draw = (l) => (s.el.querySelector('#nList').innerHTML = l.length ? l.map((x, i) => `<div class="notice ${x.pinned ? 'pin' : ''}"><div class="row between"><b>${i + 1}. ${x.pinned ? '📌 ' : ''}${esc(x.title)}</b>${A.isStaff ? `<button class="link" data-del="${x.id}">Delete</button>` : ''}</div>${x.body ? `<p class="small" style="margin-top:6px;white-space:pre-wrap">${esc(x.body)}</p>` : ''}<div class="muted small" style="margin-top:6px">${esc(new Date(x.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))}${isNew(x) ? ' · <b style="color:var(--bad)">NEW</b>' : ''}</div></div>`).join('') : '<div class="empty muted">No notices yet.</div>');
+    draw(list);
+    s.el.addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (d) guard(async () => { const r = await db.from('notices').delete().eq('id', d.dataset.del); if (r.error) throw r.error; const l = await loadNotices(); draw(l); renderNoticeTile(); }); });
+    const go = s.el.querySelector('#nGo');
+    if (go) go.onclick = () => guard(async () => { const title = s.el.querySelector('#nT').value.trim(); if (!title) return PH.toast('Add a title', 'error');
+      const r = await db.from('notices').insert({ group_id: G, title, body: s.el.querySelector('#nB').value.trim() || null, pinned: s.el.querySelector('#nP').checked });
+      if (r.error) throw r.error; s.el.querySelector('#nT').value = ''; s.el.querySelector('#nB').value = ''; const l = await loadNotices(); draw(l); renderNoticeTile(); PH.toast('Posted', 'success'); });
+  });
+
+  // =============== CALENDAR ===============
+  const KC = { exam: ['Exams', '#c16bff'], holiday: ['Holidays', '#ff5d73'], special_day: ['Special days', '#3ba9ff'], program: ['College programs', '#22d39a'], college_leave: ['Holidays', '#ff5d73'] };
+  const KTYPES = ['exam', 'holiday', 'special_day', 'program'];   // college_leave is legacy: shown as a holiday
+  const fitSec = (el) => { const h = el.clientHeight; if (h > 60) el.querySelectorAll('.ttsec1, .calsec1').forEach((x) => (x.style.height = h + 'px')); };
+  window.addEventListener('resize', () => { fitSec($('#ttBody')); fitSec($('#calBody')); });
+  function renderCalTile() {
+    const d = new Date(today + 'T00:00:00'), sp = specialsOn(today), em = sp.find((x) => x.fest && x.e) || sp.find((x) => x.e), tile = $('#tCal');
+    tile.classList.toggle('has-sp', sp.length > 0); if (em) tile.style.setProperty('--c', em.fest ? '#ffb547' : '#3ba9ff');
+    tile.querySelectorAll(':scope > .emblem').forEach((n) => n.remove());
+    if (em) { const s = document.createElement('span'); s.className = 'emblem' + (em.e === '🪔' ? ' flick' : ''); s.textContent = em.e; tile.insertBefore(s, tile.firstChild); }
+    // first page: the date, today's special day and its faint symbol.  Scroll down: Exams / Holidays / College programs (swipe sideways)
+    $('#calBody').innerHTML = `<div class="calsec1"><div class="muted small">${esc(d.toLocaleDateString('en-IN', { weekday: 'long' }))}</div><div class="big">${d.getDate()}</div><div style="font-weight:700">${esc(d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }))}</div>${sp.length ? `<div class="calsp">${sp.slice(0, 2).map((x) => esc(x.t)).join(' · ')}</div>` : ''}<span class="calmore">Exams · Holidays · Programs ▾</span></div><div class="calsec2">${agenda()}</div>`;
+    fitSec($('#calBody'));
+  }
+  // Exams, Holidays and College programs: each is a sideways row of full-width chips (special days are NOT mixed in here)
+  function agenda() {
+    const fd = (a, b) => { const A1 = new Date(a + 'T00:00:00'), B1 = new Date(b + 'T00:00:00'), mo = (x) => x.toLocaleDateString('en-IN', { month: 'short' }); return a === b ? `${A1.getDate()} ${mo(A1)}` : A1.getMonth() === B1.getMonth() ? `${A1.getDate()}–${B1.getDate()} ${mo(B1)}` : `${A1.getDate()} ${mo(A1)} – ${B1.getDate()} ${mo(B1)}`; };
+    const left = (start, end) => { const n = daysBetween(today, start); return n > 1 ? n + ' days left' : n === 1 ? '1 day left' : end >= today && start <= today ? (start === today ? 'Starts today' : 'Going on now') : 'Today'; };
+    const card = (k, title, a, b) => `<div class="hcard" style="--k:${k}"><b>${esc(title)}</b><div class="dt">${a === b ? 'On ' : 'Starts '}${fd(a, a)}${a !== b ? ' · ends ' + fd(b, b) : ''}</div><div class="dl">${left(a, b)}</div></div>`;
+    const sec = (title, k, cards) => `<div class="agh2">${title}</div><div class="hscroll">${cards || `<div class="hcard empty" style="--k:${k}">Nothing added yet</div>`}</div>`;
+    const kind = (e) => (e.kind === 'college_leave' ? 'holiday' : e.kind), evs = events.filter((e) => e.end_date >= today).sort((a, b) => a.event_date.localeCompare(b.event_date));
+    const ex = series().filter((s) => s.end >= today).map((s) => card(KC.exam[1], s.name, s.start, s.end)).join('');
+    const hol = evs.filter((e) => kind(e) === 'holiday').map((e) => card(KC.holiday[1], e.title, e.event_date, e.end_date)).join('');
+    const prog = evs.filter((e) => kind(e) === 'program').map((e) => card(KC.program[1], e.title, e.event_date, e.end_date)).join('');
+    return sec('Exams', KC.exam[1], ex) + sec('Holidays', KC.holiday[1], hol) + sec('College programs', KC.program[1], prog);
+  }
+  // upcoming / running exams (name + date, 3 per row). They disappear after the last exam day; the class's opinion shows for a week.
+  function examChips() {
+    const fd = (a, b) => { const A1 = new Date(a + 'T00:00:00'), B1 = new Date(b + 'T00:00:00'), mo = (d) => d.toLocaleDateString('en-IN', { month: 'short' }); return a === b ? `${A1.getDate()} ${mo(A1)}` : A1.getMonth() === B1.getMonth() ? `${A1.getDate()}–${B1.getDate()} ${mo(B1)}` : `${A1.getDate()} ${mo(A1)}–${B1.getDate()} ${mo(B1)}`; };
+    const out = [];
+    series().forEach((s) => {
+      if (s.end >= today) out.push(`<div class="exchip" style="--k:${colorFor(Math.max(0, daysBetween(today, s.start)))}" title="${esc(s.name)}">${esc(s.name)}<small>${fd(s.start, s.end)}</small></div>`);
+      else { const sm = exBy[s.name]; if (sm && sm.total > 0 && sm.top && daysBetween(s.end, today) <= 7) { const v = VOTES.find((x) => x[0] === sm.top); out.push(`<div class="exchip" style="--k:#c16bff" title="Most students said ${esc(v[2])}">${esc(s.name)}<small>${v[1]} ${v[2]}</small></div>`); } }
+    });
+    return out.length ? `<div class="exgrid">${out.join('')}</div>` : '';
+  }
+  $('#tCal').onclick = () => {
+    let ym = today.slice(0, 7), sel = today, type = null;
+    const s = PH.sheet(`<div class="row between"><button class="btn ghost small" id="mPrev">‹</button><h2 id="mTitle"></h2><button class="btn ghost small" id="mNext">›</button></div>
+      <div class="cgrid" id="mGrid" style="margin-top:12px"></div>
+      <div class="legend" style="margin-top:10px">${['exam', 'holiday', 'program'].map((k) => `<span style="--c:${KC[k][1]}">${KC[k][0]}</span>`).join('')}<span style="--c:#8b8fb8">Faint symbol = special day</span></div>
+      <div id="mDay" class="stack" style="margin-top:12px"></div>
+      ${A.isStaff ? `<div class="card stack" style="margin-top:14px"><h3 id="mAddT"></h3>
+        <div class="typegrid">${KTYPES.map((k) => `<button class="typebtn" data-k="${k}" style="--c:${KC[k][1]}" type="button"><i></i>${KC[k][0]}</button>`).join('')}</div>
+        <div id="mForm" class="stack"></div>
+        <p class="muted small">Please keep this calendar complete: add every exam date you know, plus holidays (including college leave), college programs and special days. Attendance for the whole class is calculated from these dates, and special days are shown to everyone.</p></div>` : ''}`);
+    const q = (x) => s.el.querySelector(x), dateLbl = () => PH.fmtDate(sel, { weekday: 'short', day: 'numeric', month: 'short' });
+    const draw = () => {
+      const [y, m] = ym.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      q('#mTitle').textContent = new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      let h = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<div class="h">${d}</div>`).join('') + '<div></div>'.repeat((first.getUTCDay() + 6) % 7);
+      for (let d = 1; d <= dim; d++) { const iso = `${ym}-${String(d).padStart(2, '0')}`, kinds = [...new Set(evOn(iso).map((e) => (e.kind === 'college_leave' ? 'holiday' : e.kind)).filter((k) => k !== 'special_day'))]; if (exOn(iso).length) kinds.push('exam');
+        const sy = specialsOn(iso).find((x) => x.e);
+        h += `<div class="d ${iso === today ? 't' : ''} ${iso === sel ? 'sel' : ''}" data-d="${iso}">${sy ? `<span class="sy">${sy.e}</span>` : ''}<em>${d}</em><i>${kinds.slice(0, 3).map((k) => `<b class="k-${k}"></b>`).join('')}</i></div>`; }
+      q('#mGrid').innerHTML = h;
+      const items = [...evOn(sel).map((e) => ({ t: e.title, k: e.kind, id: e.id, ev: 1 })), ...exOn(sel).map((x) => ({ t: `${x.exam_name} · ${x.subjects ? x.subjects.name : ''}${x.start_time ? ' · ' + t5(x.start_time) : ''}`, k: 'exam', id: x.id }))], sp = specialsOn(sel);
+      q('#mDay').innerHTML = `<b>${esc(PH.fmtDate(sel, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</b>`
+        + (items.length ? items.map((i) => `<div class="row"><span class="kbadge" style="--c:${KC[i.k][1]}">${KC[i.k][0]}</span><span class="grow">${esc(i.t)}</span>${A.isStaff ? `<button class="link" data-rm="${i.ev ? 'e' : 'x'}:${i.id}">Remove</button>` : ''}</div>`).join('') : '<p class="muted small">Nothing set for this date.</p>')
+        + series().filter((x) => sel >= x.start && sel <= x.end && exBy[x.name] && exBy[x.name].total > 0 && exBy[x.name].top).map((x) => { const sm = exBy[x.name], v = VOTES.find((y) => y[0] === sm.top); return `<div class="notice small">🗳️ ${esc(x.name)}: most students said <b>${v[1]} ${v[2]}</b> <span class="muted">(${sm.total} vote${sm.total > 1 ? 's' : ''})</span></div>`; }).join('')
+        + (sp.length ? `<div class="muted small" style="margin-top:6px">Special days</div>${sp.map((x) => `<div>${x.e || '✨'} ${esc(x.t)}</div>`).join('')}` : '');
+      if (A.isStaff) q('#mAddT').textContent = `Mark ${dateLbl()} as…`;
+    };
+    const form = () => {
+      if (!A.isStaff) return; const f = q('#mForm'); s.el.querySelectorAll('.typebtn').forEach((b) => b.classList.toggle('on', b.dataset.k === type));
+      if (!type) { f.innerHTML = '<p class="muted small">Tap a type above, then fill the details.</p>'; return; }
+      if (type === 'exam') {
+        f.innerHTML = `<input class="input" id="xName" list="exNames" maxlength="60" placeholder="Exam name (e.g. IA-1, Semester)" /><datalist id="exNames">${[...new Set(exams.map((x) => x.exam_name))].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+          <select class="input" id="xSub">${subjects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+          <div class="grid2"><label class="field"><span>Start time (optional)</span><input class="input" type="time" id="xS"/></label><label class="field"><span>End time (optional)</span><input class="input" type="time" id="xE"/></label></div>
+          <label class="field"><span>Required attendance % (optional)</span><input class="input" type="number" id="xP" min="1" max="100" placeholder="Group default ${A.group.required_percentage}%"/></label>
+          <button class="btn" id="aGo" style="--accent:#c16bff;--accent2:#e08bff">Add exam on ${esc(dateLbl())}</button>`;
+      } else {
+        const ph = { holiday: 'e.g. Dasara holiday / college leave', special_day: 'e.g. Farewell day', program: 'e.g. Tech fest, guest lecture' }[type];
+        f.innerHTML = `<input class="input" id="aTitle" maxlength="100" placeholder="${ph}" /><label class="field"><span>Until (optional — for several days)</span><input class="input" type="date" id="aTo" min="${sel}" /></label>
+          <button class="btn" id="aGo" style="--accent:${KC[type][1]};--accent2:${KC[type][1]}">Add ${({ holiday: 'holiday', special_day: 'special day', program: 'college program' })[type]} on ${esc(dateLbl())}</button>`;
+      }
+      q('#aGo').onclick = () => guard(async () => {
+        if (type === 'exam') {
+          const name = q('#xName').value.trim(); if (!name) return PH.toast('Enter the exam name', 'error'); if (!subjects.length) return PH.toast('No subjects found', 'error');
+          const r = await db.from('exams').insert({ group_id: G, exam_name: name, subject_id: +q('#xSub').value, exam_date: sel, start_time: q('#xS').value || null, end_time: q('#xE').value || null, required_percentage: q('#xP').value ? +q('#xP').value : null });
+          if (r.error) throw new Error(r.error.code === '23505' ? 'This exam is already added for that subject. Remove it first to change its date.' : r.error.message);
+        } else { const to = q('#aTo').value || sel; if (to < sel) return PH.toast('“Until” must be after the start date', 'error');
+          const r = await db.from('calendar_events').insert({ group_id: G, event_date: sel, end_date: to, kind: type, title: q('#aTitle').value.trim() || KC[type][0].replace(/s$/, '') }); if (r.error) throw r.error; }
+        await loadData(); draw(); renderTT(); renderCalTile(); PH.toast('Added ✓', 'success'); if (type !== 'exam') q('#aTitle').value = '';
+      });
+    };
+    draw(); form();
+    q('#mPrev').onclick = () => { const [y, m] = ym.split('-').map(Number); ym = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); draw(); };
+    q('#mNext').onclick = () => { const [y, m] = ym.split('-').map(Number); ym = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); draw(); };
+    s.el.addEventListener('click', (e) => {
+      const c = e.target.closest('.d'); if (c) { sel = c.dataset.d; draw(); form(); }
+      const t = e.target.closest('.typebtn'); if (t) { type = t.dataset.k; form(); }
+      const r = e.target.closest('[data-rm]'); if (r) guard(async () => { const [k, id] = r.dataset.rm.split(':'); const res = await db.from(k === 'e' ? 'calendar_events' : 'exams').delete().eq('id', id); if (res.error) throw res.error; await loadData(); draw(); renderTT(); renderCalTile(); });
+    });
+  };
+
+  // =============== BIRTHDAYS ===============
+  let bdays = [];
+  async function sendWish(i) { const b = bdays[i]; await PH.rpc('send_birthday_wish', { p_group: G, p_to: b.user.id }); b.wished_by_me = true; b.wishes_count++; PH.toast('Wish sent 🎉', 'success'); renderBdayCard(); }
+  async function renderBdayCard() {
+    const el = $('#bdayCard'); if (!bdays.length) { el.innerHTML = ''; return; }
+    let mine = []; if (bdays.some((b) => b.user.id === ME)) { try { mine = await PH.rpc('my_birthday_wishes', { p_group: G }); } catch (_) {} }
+    el.innerHTML = bdays.map((b, i) => { const me = b.user.id === ME;
+      return `<div class="card bcard fade-in">${PH.avatarHtml(b.user.full_name, b.user.avatar_path, 64)}
+        <div class="grow"><div class="blbl">🎂 BIRTHDAY TODAY</div><b style="font-size:18px;line-height:1.25">${me ? `Happy Birthday, ${esc(b.user.name)}! 🎉` : `${esc(b.user.name)}'s birthday!`}</b>
+          <div class="small" style="opacity:.9;margin-top:2px">${me ? (mine.length ? `💌 ${mine.length} wish${mine.length > 1 ? 'es' : ''} from ${esc(mine.slice(0, 3).map((w) => w.name).join(', '))}${mine.length > 3 ? '…' : ''}` : 'Your class is wishing you a great day!') : `${b.wishes_count} wish${b.wishes_count === 1 ? '' : 'es'} so far`}</div></div>
+        ${me ? '' : `<button class="btn small" data-wish="${i}" style="background:#fff;color:#c2185b;box-shadow:none" ${b.wished_by_me ? 'disabled' : ''}>${b.wished_by_me ? 'Wished ✓' : '🎁 Wish'}</button>`}</div>`; }).join('');
+    PH.fillAvatars(el); el.querySelectorAll('[data-wish]').forEach((b) => (b.onclick = () => guard(() => sendWish(+b.dataset.wish))));
+  }
+  async function birthdays() {
+    bdays = await PH.rpc('todays_birthdays', { p_group: G }); await renderBdayCard();
+    const seenKey = 'ph_bday_' + today; if (!bdays.length || localStorage.getItem(seenKey)) return; localStorage.setItem(seenKey, '1');
+    let i = 0;
+    const show = () => { const b = bdays[i], me = b.user.id === ME, ov = document.createElement('div'); ov.className = 'bday';
+      ov.innerHTML = Array.from({ length: 22 }, () => `<span class="conf" style="left:${Math.random() * 100}%;animation-duration:${3 + Math.random() * 4}s;animation-delay:${Math.random() * 3}s">${['🎉','🎈','✨','🎊','🎂'][Math.floor(Math.random() * 5)]}</span>`).join('')
+        + `<div style="position:relative">${PH.avatarHtml(b.user.full_name, b.user.avatar_path, 150).replace('class="avatar"', 'class="avatar av"')}<h1>${me ? 'Happy Birthday!' : `It's ${esc(b.user.name)}'s birthday!`}</h1><p style="opacity:.9">${me ? 'Your class is wishing you a wonderful day 🎂' : 'Send a wish to make their day 🎁'}</p>
+        <div class="stack" style="margin-top:22px;max-width:280px;margin-inline:auto">${me ? '' : `<button class="btn" style="background:#fff;color:#c2185b" id="wish" ${b.wished_by_me ? 'disabled' : ''}>${b.wished_by_me ? 'Wished ✓' : '🎁 Send wish'}</button>`}<button class="btn ghost" id="cls">${i < bdays.length - 1 ? 'Next' : 'Continue'}</button></div></div>`;
+      document.body.appendChild(ov); PH.fillAvatars(ov);
+      const w = ov.querySelector('#wish'); if (w) w.onclick = () => guard(async () => { await sendWish(i); w.textContent = 'Wished ✓'; w.disabled = true; });
+      ov.querySelector('#cls').onclick = () => { ov.remove(); if (++i < bdays.length) show(); }; };
+    show();
+  }
+
+  // =============== REMINDERS (admin + CRs only) ===============
+  function staffReminders() {
+    if (!A.isStaff) return; let st = {}; try { st = JSON.parse(localStorage.getItem('ph_remind') || '{}'); } catch (_) {}
+    if (st.day === today) return; const now = Date.now(), DAY = 86400000;
+    const hasExam = exams.some((x) => x.exam_date >= today), hasRecentOff = events.some((e) => (e.kind === 'holiday' || e.kind === 'college_leave') && e.end_date >= addDays(today, -14)), hasSpecial = events.some((e) => (e.kind === 'special_day' || e.kind === 'program') && e.end_date >= today);
+    const list = [
+      { id: 'exam', every: 1, show: !hasExam, em: '📝', title: 'Add your exam dates', text: 'Add every exam you already know about (IA-1, IA-2, semester…), even if they are weeks away. Attendance counts the classes up to each exam to tell students how many more they must attend.' },
+      { id: 'leave', every: 3, show: !hasRecentOff, em: '🏖️', title: 'Any holidays or college leave?', text: 'If there was a holiday, college leave, or a day with no classes, add it in the calendar. Attendance stays exact only when these days are correct.' },
+      { id: 'special', every: 7, show: !hasSpecial, em: '🎉', title: 'Any programs or special days coming up?', text: 'Farewell, sports day, fest, guest lecture… Add college programs and special days so your whole class sees them on the calendar.' }];
+    const due = list.find((r) => r.show && now - (st[r.id] || 0) >= r.every * DAY - 3600000); if (!due) return;
+    setTimeout(() => { st[due.id] = now; st.day = today; try { localStorage.setItem('ph_remind', JSON.stringify(st)); } catch (_) {}
+      const s = PH.sheet(`<div style="text-align:center;padding:6px 0 4px"><div style="font-size:44px">${due.em}</div><h2 style="margin:8px 0">${due.title}</h2><p class="muted" style="line-height:1.5">${due.text}</p>
+        <div class="stack" style="margin-top:16px"><button class="btn" id="rgo">Open calendar</button><button class="btn ghost" id="rlater">Remind me later</button></div></div>`);
+      s.el.querySelector('#rgo').onclick = () => { s.close(); $('#tCal').click(); }; s.el.querySelector('#rlater').onclick = () => s.close(); }, 2500);
+  }
+
+  // =============== SWIPE LEVER -> chart screen ===============
+  (function lever() {
+    const L = $('#lever'), K = $('#knob'); let drag = false, x0 = 0, dx = 0; const max = () => L.clientWidth - 62;
+    K.onpointerdown = (e) => { drag = true; x0 = e.clientX; K.setPointerCapture(e.pointerId); };
+    K.onpointermove = (e) => { if (!drag) return; dx = Math.min(max(), Math.max(0, e.clientX - x0)); K.style.transform = `translateX(${dx}px)`; L.style.setProperty('--p', (dx / max()).toFixed(3)); };
+    K.onpointerup = K.onpointercancel = () => { if (!drag) return; drag = false;
+      if (dx > max() * 0.6) { L.classList.add('go'); K.style.transform = `translateX(${max()}px)`; setTimeout(() => (location.href = 'chat.html'), 180); }
+      else { K.style.transition = 'transform .25s'; K.style.transform = ''; L.style.setProperty('--p', 0); setTimeout(() => (K.style.transition = ''), 260); } dx = 0; };
+    K.onclick = () => { if (Math.abs(dx) < 4) { /* a plain tap also opens it */ location.href = 'chat.html'; } };
+  })();
+
+  // =============== START ===============
+  try { await loadData(); } catch (e) { PH.toast(e.message, 'error'); }
+  await loadExSum(); renderCalTile(); renderTT(); setInterval(renderTT, 30000); setInterval(() => loadExSum().then(() => { renderTT(); renderCalTile(); }), 300000);
+  guard(renderNoticeTile); guard(async () => { await loadMembers(); await loadFeed(); });
+  guard(() => Promise.all([renderThought(), renderGK()]));
+  async function restartPrompt() {
+    if (!A.isAdmin) return; let rs; try { rs = await PH.rpc('election_restart_state', { p_group: G }); } catch (_) { return; }
+    if (!rs || !rs.can || rs.reason !== 'window' || !rs.closes_at) return;
+    let seen = ''; try { seen = localStorage.getItem('ph_restart_seen') || ''; } catch (_) {} if (seen === rs.closes_at) return;
+    try { localStorage.setItem('ph_restart_seen', rs.closes_at); } catch (_) {}
+    const s = PH.sheet(`<div style="text-align:center;padding:6px 0 4px"><h2 style="margin:8px 0">Restart the CR election?</h2><p class="muted" style="line-height:1.5">Your CRs have served for a month. Do you want to start a new CR election? You can also do it later from your profile until ${new Date(rs.closes_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.</p><div class="stack" style="margin-top:14px"><button class="btn" id="rsY" type="button">Yes, restart the election</button><button class="btn ghost" id="rsN" type="button">Not now</button></div></div>`);
+    s.el.querySelector('#rsN').onclick = () => s.close();
+    s.el.querySelector('#rsY').onclick = () => guard(async () => { await PH.rpc('restart_election', { p_group: G }); s.close(); PH.toast('Election restarted', 'success'); renderElection(); });
+  }
+  guard(renderElection); guard(birthdays); staffReminders(); setTimeout(() => guard(restartPrompt), 2500);
+})();
+</script>
+<script src="notify.js" defer></script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

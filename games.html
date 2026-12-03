@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Relax Zone</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .lvl { margin-top: 14px; } .lvl .row.between { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .lvl input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; border-radius: 8px; margin: 18px 0 10px; outline: none; background: linear-gradient(90deg, #2fd27f, #f4c430 50%, #ff5d73); }
+    .lvl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 10px rgba(0,0,0,.55); }
+    .lvl input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 10px rgba(0,0,0,.55); }
+    .lock { text-align: center; padding: 22px 16px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+    .ggrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .gcard { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line); padding: 16px; min-height: 118px; cursor: pointer; text-align: left; color: var(--text); font: inherit;
+      background: linear-gradient(150deg, color-mix(in srgb, var(--c) 36%, transparent), rgba(255,255,255,.03)); display: flex; flex-direction: column; justify-content: space-between; transition: transform .12s; }
+    .gcard:active { transform: scale(.97); } .gcard .em { font-size: 34px; display: inline-block; } .gcard b { font-size: 16px; }
+    .gcard:nth-child(2n) .em { animation-delay: -1.2s; }
+    .gcard::after { content: ''; position: absolute; width: 90px; height: 90px; border-radius: 50%; right: -28px; top: -28px; background: var(--c); opacity: .3; filter: blur(10px); }
+    @keyframes float { 50% { transform: translateY(-5px) rotate(-4deg); } }
+    .locked .gcard { opacity: .45; pointer-events: none; filter: grayscale(.6); }
+    .req { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+    .req:first-of-type { border-top: 0; }
+
+    /* ===== game screen ===== */
+    .gm { position: fixed; inset: 0; z-index: 110; overflow: auto; padding: max(14px, env(safe-area-inset-top)) 14px 28px;
+      background: radial-gradient(700px 420px at 80% -5%, color-mix(in srgb, var(--gc, #7c6cff) 30%, transparent), transparent 60%), var(--bg); }
+    .gm .in { max-width: 460px; margin: 0 auto; }
+    .players { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+    .pl { display: grid; justify-items: center; gap: 2px; padding: 9px 6px; border-radius: 18px; border: 2px solid transparent; background: var(--card); font-size: 13px; font-weight: 700; text-align: center; transition: all .25s; }
+    .pl small { font-size: 10.5px; opacity: .7; font-weight: 600; }
+    .pl.turn { border-color: var(--gc, var(--accent)); box-shadow: 0 0 22px -4px var(--gc, var(--accent)); transform: translateY(-2px); }
+    .banner { text-align: center; padding: 16px; border-radius: 20px; font-weight: 800; font-size: 20px; background: linear-gradient(135deg, var(--accent), var(--accent2)); animation: bannerIn .5s cubic-bezier(.2,1.4,.4,1) both; }
+    @keyframes bannerIn { from { opacity: 0; transform: scale(.7); } }
+    .conf { position: fixed; top: -30px; font-size: 24px; z-index: 130; pointer-events: none; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+    @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+    @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+    @keyframes flash { 0% { opacity: 0; transform: scale(.6); } 40% { opacity: 1; transform: scale(1.15); } 100% { transform: scale(1); } }
+    @keyframes drop { from { transform: translateY(-420%); } 60% { transform: translateY(8%); } 80% { transform: translateY(-4%); } to { transform: none; } }
+    @keyframes grow { from { opacity: 0; transform: scaleX(.2); } }
+    @keyframes pulse { 50% { opacity: .55; } }
+
+    /* tic-tac-toe */
+    .ttt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .cell { aspect-ratio: 1; border-radius: 20px; border: 1px solid var(--line); background: var(--card); font-size: 38px; cursor: pointer; color: var(--text); font-weight: 800; position: relative; transition: background .2s; }
+    .cell:disabled { cursor: default; } .cell:not(:disabled):active { transform: scale(.95); }
+    .cell .mk { display: inline-block; font-size: 46px; line-height: 1; } .cell .mk.new { animation: pop .35s ease; }
+    .mk.x { color: #3ba9ff; text-shadow: 0 0 14px #3ba9ff; } .mk.o { color: #ff5fa2; text-shadow: 0 0 14px #ff5fa2; }
+    .cell.w { background: color-mix(in srgb, var(--good) 28%, transparent); border-color: var(--good); animation: pulse 1s 3; }
+
+    /* SOS */
+    .sos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .sos .cell { font-size: 22px; border-radius: 14px; } .sos .cell.o0 { color: #3ba9ff; background: rgba(59,169,255,.12); } .sos .cell.o1 { color: #ff5fa2; background: rgba(255,95,162,.12); }
+    .sos.s6 .cell { font-size: 16px; border-radius: 10px; } .sos.s6 .cell .mk { font-size: 18px; } .sos.s8 { gap: 3px; } .sos.s8 .cell { font-size: 12px; border-radius: 7px; } .sos.s8 .cell .mk { font-size: 14px; }
+    .sos .cell .mk { font-size: 24px; } .sos .cell .mk.new { animation: pop .35s ease; }
+
+    /* hangman */
+    .hm-wrap { text-align: center; } .hm-wrap svg { width: 100%; max-width: 280px; height: auto; } .hm2 svg { max-width: 150px; }
+    .hm-wrap .st { stroke: #cfd0ff; stroke-width: 5; stroke-linecap: round; fill: none; }
+    .hm-wrap .gal { stroke: #8a6a4a; stroke-width: 7; stroke-linecap: round; fill: none; }
+    .hm-wrap .man { stroke: #fff; stroke-width: 4; stroke-linecap: round; fill: none; }
+    .hm-wrap .rope { stroke: #d4a373; stroke-width: 3; fill: none; }
+    .word { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; font-size: 30px; font-weight: 800; letter-spacing: 2px; margin: 8px 0 14px; }
+    .word span { min-width: 28px; border-bottom: 3px solid var(--accent); text-align: center; animation: pop .3s ease; }
+    .kb { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .kb button { padding: 11px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+    .kb button.ok { background: color-mix(in srgb, var(--good) 30%, transparent); } .kb button.no { background: color-mix(in srgb, var(--bad) 25%, transparent); } .kb button:disabled { opacity: .55; cursor: default; }
+
+    /* hand cricket */
+    .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .nums button { padding: 20px 0; font-size: 26px; font-weight: 800; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+    .nums button:disabled { opacity: .4; } .nums button:active:not(:disabled) { transform: scale(.94); }
+    .big-num { font-size: 56px; font-weight: 800; text-align: center; line-height: 1; }
+    .ball { font-size: 26px; font-weight: 800; min-height: 40px; animation: flash .5s ease both; } .ball.out { color: var(--bad); animation: shake .5s ease; } .ball.six { color: var(--warn); } .ball.four { color: var(--good); }
+
+    /* bingo */
+    .bgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .bgrid button { aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; font-size: 18px; cursor: pointer; position: relative; overflow: hidden; }
+    .bgrid button.empty { border-style: dashed; color: var(--muted); }
+    .bgrid button.hit { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--muted); }
+    .bgrid button.hit::before, .bgrid button.hit::after { content: ''; position: absolute; left: 10%; right: 10%; top: 50%; height: 4px; border-radius: 4px; background: var(--bad); }
+    .bgrid button.hit::before { transform: rotate(45deg); } .bgrid button.hit::after { transform: rotate(-45deg); }
+    .bgrid button.hit.fresh::before, .bgrid button.hit.fresh::after { animation: grow .35s ease both; }
+    .bgrid button.line { background: color-mix(in srgb, var(--good) 28%, transparent); }
+    .letters { display: flex; gap: 6px; justify-content: center; }
+    .letters b { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--card); border: 1px solid var(--line); color: var(--muted); transition: all .3s; }
+    .letters b.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; border-color: transparent; animation: pop .45s ease; }
+    .pal { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pal button { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+    .pal button.sel { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+
+    /* connect four */
+    .c4 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 10px; border-radius: 22px; background: linear-gradient(160deg, #2a49c9, #1a2f8f); box-shadow: 0 12px 30px -10px #2a49c9; }
+    .c4 button { aspect-ratio: 1; border-radius: 50%; border: 0; background: #0d1647; box-shadow: inset 0 4px 8px rgba(0,0,0,.5); position: relative; overflow: hidden; cursor: pointer; padding: 0; }
+    .c4 button:disabled { cursor: default; }
+    .c4 button i { position: absolute; inset: 0; border-radius: 50%; }
+    .c4 button i.p0 { background: radial-gradient(circle at 35% 30%, #ff8d8d, #e63946 60%, #a4161a); } .c4 button i.p1 { background: radial-gradient(circle at 35% 30%, #fff1a8, #f4c430 60%, #c79400); }
+    .c4 button i.new { animation: drop .6s ease both; } .c4 button.w { box-shadow: 0 0 0 3px #fff, 0 0 18px #fff; animation: pulse .9s 3; }
+
+    /* chess */
+    .chess { display: grid; grid-template-columns: repeat(8, 1fr); border-radius: 14px; overflow: hidden; border: 3px solid #5b4636; }
+    .chess button { aspect-ratio: 1; border: 0; padding: 0; font-size: clamp(22px, 8vw, 38px); line-height: 1; cursor: pointer; position: relative; background: #eed9b6; color: #111; display: grid; place-items: center; }
+    .chess button.dk { background: #b58863; }
+    .chess button.last { box-shadow: inset 0 0 0 100px rgba(255, 235, 59, .38); } .chess button.sel { box-shadow: inset 0 0 0 100px rgba(60, 200, 120, .5); }
+    .chess button.chk { box-shadow: inset 0 0 0 100px rgba(255, 60, 60, .6); }
+    .chess button.mv::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 120, 60, .55); }
+    .chess button.mv.cap::after { width: 86%; height: 86%; background: transparent; border: 4px solid rgba(220, 40, 40, .6); }
+    .chess .pc { transition: transform .15s; } .chess .pc.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000; } .chess .pc.b { color: #111; text-shadow: 0 0 1px rgba(255,255,255,.4); }
+    .chess button.sel .pc { transform: scale(1.15); }
+
+    /* uno */
+    .uno-card { position: relative; width: 62px; height: 92px; border-radius: 12px; flex: none; display: grid; place-items: center; font-weight: 900; color: #fff; font-size: 26px; border: 3px solid #fff; box-shadow: 0 6px 14px rgba(0,0,0,.45); background: var(--cc); transition: transform .15s; font-family: inherit; padding: 0; cursor: default; }
+    .uno-card::before { content: ''; position: absolute; inset: 9px 6px; border-radius: 50%; background: rgba(255,255,255,.18); transform: rotate(-24deg); }
+    .uno-card span { position: relative; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+    .uno-card.R { --cc: #e63946; } .uno-card.Y { --cc: #e8b923; } .uno-card.G { --cc: #2a9d5c; } .uno-card.B { --cc: #2e6fd8; } .uno-card.W { --cc: linear-gradient(135deg, #e63946 25%, #e8b923 25% 50%, #2a9d5c 50% 75%, #2e6fd8 75%); }
+    .uno-card.back { --cc: #1b1b2f; border-color: #e63946; } .uno-card.back span { color: #e63946; font-size: 13px; }
+    .uno-card.big { width: 92px; height: 134px; font-size: 38px; border-radius: 16px; }
+    .uno-card.play { cursor: pointer; transform: translateY(-10px); box-shadow: 0 0 0 2px #fff, 0 10px 20px rgba(0,0,0,.5); }
+    .uno-card.dim { opacity: .55; }
+    .uno-card.top { animation: pop .4s ease; }
+    .hand { display: flex; gap: 8px; overflow-x: auto; padding: 16px 4px 10px; scrollbar-width: thin; }
+    .opp { display: flex; justify-content: center; margin-left: 28px; } .opp .uno-card { width: 38px; height: 56px; margin-left: -28px; font-size: 14px; border-width: 2px; }
+    .ring-col { width: 18px; height: 18px; border-radius: 50%; display: inline-block; vertical-align: -3px; box-shadow: 0 0 12px currentColor; background: currentColor; }
+    .uno-mid { display: flex; justify-content: center; align-items: center; gap: 22px; padding: 14px 0; }
+    .unotag { display: inline-block; font-weight: 900; padding: 3px 10px; border-radius: 99px; background: var(--bad); color: #fff; animation: pulse .8s 4; }
+
+    /* dots & boxes */
+    .dots svg { width: 100%; height: auto; }
+    .dots .hit { fill: transparent; cursor: pointer; } .dots .ln { stroke: rgba(255,255,255,.14); stroke-width: 5; stroke-linecap: round; }
+    .dots .ln.p0 { stroke: #3ba9ff; } .dots .ln.p1 { stroke: #ff5fa2; } .dots .ln.p0, .dots .ln.p1 { stroke-width: 7; animation: grow .3s ease both; transform-box: fill-box; transform-origin: center; }
+    .dots .ln.last { filter: drop-shadow(0 0 5px #fff); } .dots .bx { opacity: .9; animation: pop .4s ease both; transform-box: fill-box; transform-origin: center; }
+    .dots .dt { fill: #fff; } .dots .hit:hover { fill: rgba(255,255,255,.1); }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; }
+    .iconbtn { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 22px; cursor: pointer; }
+    .sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .sizes button { padding: 14px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+    .sizes button small { display: block; font-weight: 500; opacity: .65; font-size: 11px; }
+    .pl .st2 { font-size: 10.5px; opacity: .85; font-weight: 600; } .pl .av { margin-bottom: 2px; }
+    .ach { border-radius: 18px; padding: 14px; text-align: center; background: linear-gradient(135deg, rgba(255,181,71,.25), rgba(255,95,162,.2)); border: 1px solid rgba(255,181,71,.5); animation: bannerIn .5s ease; }
+    .fl-res { text-align: center; padding: 22px; } .fl-res .big { font-size: 40px; font-weight: 800; }
+    .bk { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); font-size: 20px; cursor: pointer; margin: 0 0 8px; padding: 0; font-family: inherit; }
+    .gm .bk { margin: 0; }
+    .badge-dot { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #ff3b5c; color: #fff; font-size: 11px; font-weight: 800; align-items: center; justify-content: center; margin-left: 6px; box-sizing: border-box; }
+    .badge-dot:empty, .badge-dot[hidden] { display: none; }
+    .gcard .badge-dot { position: absolute; top: 10px; right: 10px; margin: 0; }
+    .rkchip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: rgba(255,255,255,.07); border-radius: 99px; padding: 4px 4px 4px 12px; font-weight: 800; font-size: 13px; color: var(--text); }
+    .rkchip button { all: unset; cursor: pointer; }
+    .rkchip .chev { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.1); transition: transform .2s; }
+    .rkchip.open .chev { transform: rotate(180deg); }
+    .rkpanel { position: absolute; right: 0; top: 46px; z-index: 40; width: min(300px, 86vw); background: #14142c; border: 1px solid var(--line); border-radius: 18px; padding: 10px; box-shadow: 0 18px 40px -16px rgba(0,0,0,.8); max-height: 60dvh; overflow: auto; }
+    .rkpanel[hidden] { display: none; }
+    .rkpanel .rr { display: flex; align-items: center; gap: 8px; padding: 7px 4px; font-size: 13.5px; } .rkpanel .rr b.grow { flex: 1; }
+    .topbar { position: relative; }
+    .top5 { text-align: center; padding: 8px 4px 4px; } .top5 .big { font-size: 56px; line-height: 1.1; } .top5 h2 { margin: 6px 0; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-games">
+<main class="app">
+  <header style="padding:6px 2px 14px" class="topbar"><div><h1>Relax Zone 🎮<span class="badge-dot" data-badge="games"></span></h1><div class="muted small">10 classic games · play the computer or a classmate</div></div><div class="row" style="gap:8px"><button class="iconbtn" id="muteBtn" aria-label="Game notifications">🔔</button><div class="rkchip" id="rkChip"><button id="rkMain" type="button">🏆 …</button><button class="chev" id="rkArrow" type="button" aria-label="Show every game">⌄</button></div></div><div class="rkpanel" id="rkPanel" hidden></div></header>
+  <div class="stack">
+    <div id="lockBox"></div>
+    <div id="reqBox"></div>
+    <div id="grid" class="ggrid"></div>
+    <div class="ad-slot" data-slot="games_bottom"></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="ads.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  PH.nav('games'); PHAds.mount();
+  const G = A.group.id, ME = A.user.id, esc = PH.esc, db = PH.db, $ = (s) => document.querySelector(s);
+  const sheet = (html) => { const s = PH.sheet(html); const b = document.createElement('button'); b.className = 'bk'; b.type = 'button'; b.setAttribute('aria-label', 'Back'); b.textContent = '←'; b.onclick = s.close; const h = s.el.querySelector('.handle'); s.el.insertBefore(b, h ? h.nextSibling : s.el.firstChild); return s; };
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const range = (n, from = 0) => Array.from({ length: n }, (_, i) => i + from);
+
+  const people = {}; (await PH.rpc('group_members_public', { p_group: G })).forEach((p) => (people[p.user_id] = { name: p.nickname || p.full_name, full: p.full_name, avatar: p.avatar_path }));
+  const nameOf = (id) => (people[id] ? people[id].name : 'Classmate');
+
+  function confetti() {
+    for (let i = 0; i < 20; i++) { const s = document.createElement('span'); s.className = 'conf'; s.textContent = ['🎉', '🎊', '✨', '🏆', '⭐'][rnd(5)];
+      s.style.left = Math.random() * 100 + 'vw'; s.style.animationDuration = 2.2 + Math.random() * 2.5 + 's'; s.style.animationDelay = Math.random() * .6 + 's'; document.body.appendChild(s); setTimeout(() => s.remove(), 5500); }
+  }
+
+  // =====================================================================
+  //  GAME ENGINES.   apply(state, move, who) -> { st, next } | null
+  //  who = 0 (host / you) or 1 (guest / computer).  next = who moves next (null = anyone / over)
+  // =====================================================================
+
+  // computer strength: 0 = Easy, 1 = Medium (default), 2 = Hard.  Easy/Medium sometimes play a random move on purpose.
+  const lvl = (d) => (d === undefined || d === null ? 1 : d);
+  const blunder = (d) => Math.random() < [0.75, 0.3, 0][lvl(d)];
+
+  // ---------- TIC-TAC-TOE ----------
+  const TTT_L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const TTT = {
+    init: () => ({ b: Array(9).fill(''), last: -1 }),
+    apply(st, mv, who) { const s = clone(st); if (s.res || s.b[mv.i] !== '') return null; s.b[mv.i] = who ? 'O' : 'X'; s.last = mv.i;
+      const w = TTT_L.find((l) => l.every((k) => s.b[k] === s.b[mv.i]));
+      if (w) s.res = { w: who, line: w }; else if (s.b.every(Boolean)) s.res = { w: 'draw' };
+      return { st: s, next: s.res ? null : 1 - who }; },
+    ai(st, who, d) { const free = st.b.map((v, i) => (v === '' ? i : -1)).filter((i) => i >= 0); if (blunder(d)) return { i: free[rnd(free.length)] };
+      for (const w of [who, 1 - who]) for (const i of free) { const t = TTT.apply(st, { i }, w); if (t && t.st.res && t.st.res.w === w) return { i }; }
+      if (st.b[4] === '') return { i: 4 }; const cor = free.filter((i) => [0, 2, 6, 8].includes(i)), pool = cor.length ? cor : free; return { i: pool[rnd(pool.length)] }; },
+    view: (st, c) => `<div class="ttt">${st.b.map((x, i) => `<button class="cell ${st.res && st.res.line && st.res.line.includes(i) ? 'w' : ''}" data-mv='{"i":${i}}' ${x || st.res || !c.my ? 'disabled' : ''}>${x ? `<span class="mk ${x === 'X' ? 'x' : 'o'} ${i === st.last ? 'new' : ''}">${x === 'X' ? '✕' : '◯'}</span>` : ''}</button>`).join('')}</div>`,
+  };
+
+  // ---------- SOS (5 x 5, 6 x 6 or 8 x 8) ----------
+  const SOS = {
+    init: (local, o) => { const n = (o && o.size) || 5; return { n, b: Array(n * n).fill(''), o: Array(n * n).fill(-1), sc: [0, 0], last: -1 }; },
+    count(b, i, ch, n) { const r = Math.floor(i / n), c = i % n, g = (y, x) => (y >= 0 && y < n && x >= 0 && x < n ? b[y * n + x] : ''); let k = 0;
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        if (ch === 'O') { if (g(r - dr, c - dc) === 'S' && g(r + dr, c + dc) === 'S') k++; }
+        else for (const s of [-1, 1]) if (g(r + s * dr, c + s * dc) === 'O' && g(r + 2 * s * dr, c + 2 * s * dc) === 'S') k++; }
+      return k; },
+    apply(st, mv, who) { const s = clone(st), n = s.n || 5; if (s.res || s.b[mv.i] !== '' || !['S', 'O'].includes(mv.ch)) return null; s.b[mv.i] = mv.ch; s.o[mv.i] = who; s.last = mv.i;
+      const k = SOS.count(s.b, mv.i, mv.ch, n); s.sc[who] += k;
+      if (s.b.every(Boolean)) s.res = { w: s.sc[0] === s.sc[1] ? 'draw' : s.sc[0] > s.sc[1] ? 0 : 1 };
+      return { st: s, next: s.res ? null : k > 0 ? who : 1 - who }; },
+    ai(st, who, d) { const n = st.n || 5, free = st.b.map((v, i) => (v === '' ? i : -1)).filter((i) => i >= 0); if (blunder(d)) return { i: free[rnd(free.length)], ch: Math.random() < .5 ? 'S' : 'O' }; let best = -1, mv = null;
+      for (const i of free) for (const ch of ['S', 'O']) { const t = st.b.slice(); t[i] = ch; const k = SOS.count(t, i, ch, n); if (k > best || (k === best && Math.random() < .3)) { best = k; mv = { i, ch }; } }
+      return best === 0 ? { i: free[rnd(free.length)], ch: 'S' } : mv; },
+    act(ui, a, v) { if (a === 'letter') ui.letter = v; },
+    view: (st, c) => { const n = st.n || 5; return `<div class="row between"><b style="color:#3ba9ff">${c.me === 0 ? 'You' : 'Them'} ${st.sc[0]}</b><div class="chips"><button class="chip ${c.ui.letter === 'S' ? 'on' : ''}" data-act="letter" data-v="S">S</button><button class="chip ${c.ui.letter === 'O' ? 'on' : ''}" data-act="letter" data-v="O">O</button></div><b style="color:#ff5fa2">${c.me === 1 ? 'You' : 'Them'} ${st.sc[1]}</b></div>
+      <p class="muted small" style="text-align:center;margin:8px 0">Pick S or O, then tap a square. Making “S-O-S” scores a point and gives you another turn.</p>
+      <div class="sos ${n >= 8 ? 's8' : n >= 6 ? 's6' : ''}" style="grid-template-columns:repeat(${n},1fr)">${st.b.map((x, i) => `<button class="cell ${x ? 'o' + st.o[i] : ''}" data-mv='{"i":${i},"ch":"${c.ui.letter}"}' ${x || st.res || !c.my ? 'disabled' : ''}>${x ? `<span class="mk ${i === st.last ? 'new' : ''}">${x}</span>` : ''}</button>`).join('')}</div>`; },
+  };
+
+  // ---------- HAND CRICKET ----------
+  const HC = {
+    init: () => ({ inn: 1, bat: 0, sc: [0, 0], target: null, phase: 'bat', pend: null, last: null }),
+    apply(st, mv, who) { const s = clone(st), n = mv.n; if (s.res || !(n >= 1 && n <= 6)) return null; const bowler = 1 - s.bat;
+      if (s.phase === 'bat') { if (who !== s.bat) return null; s.pend = n; s.phase = 'bowl'; return { st: s, next: bowler }; }
+      if (who !== bowler) return null; const b = s.pend; s.pend = null; s.phase = 'bat';
+      if (b === n) { s.last = { bat: b, bowl: n, out: true, by: s.bat };
+        if (s.inn === 1) { s.inn = 2; s.target = s.sc[s.bat] + 1; s.bat = 1 - s.bat; return { st: s, next: s.bat }; }
+        const first = 1 - s.bat; s.res = { w: s.sc[s.bat] === s.sc[first] ? 'draw' : s.sc[s.bat] > s.sc[first] ? s.bat : first }; return { st: s, next: null }; }
+      s.sc[s.bat] += b; s.last = { bat: b, bowl: n, out: false, by: s.bat };
+      if (s.inn === 2 && s.sc[s.bat] >= s.target) { s.res = { w: s.bat }; return { st: s, next: null }; }
+      return { st: s, next: s.bat }; },
+    ai: () => ({ n: 1 + rnd(6) }),
+    view(st, c) { const myBat = st.bat === c.me, L = st.last;
+      const ball = L ? (L.out ? `<div class="ball out">OUT! 💥</div>` : `<div class="ball ${L.bat === 6 ? 'six' : L.bat === 4 ? 'four' : ''}">${L.bat === 6 ? 'SIX! 🔥' : L.bat === 4 ? 'FOUR! 💪' : '+' + L.bat + ' runs'}</div>`) : '<div class="ball">Play ball! 🏏</div>';
+      const prompt = st.res ? '' : st.phase === 'bat' ? (myBat ? '🏏 You are batting — pick a number' : '⏳ Opponent is batting…') : (!myBat ? '⚾ You are bowling — pick a number' : '⏳ Opponent is bowling…');
+      return `<div class="card" style="text-align:center"><div class="muted small">Innings ${st.inn}${st.target ? ` · target ${st.target}` : ''} · ${myBat ? 'You bat' : 'You bowl'}</div>
+        <div class="row" style="justify-content:center;gap:28px;margin:8px 0"><div><div class="muted small">You</div><div class="big-num">${st.sc[c.me]}</div></div><div><div class="muted small">Them</div><div class="big-num">${st.sc[1 - c.me]}</div></div></div>
+        ${L ? `<div class="muted small">Batter ${L.bat} · Bowler ${L.bowl}</div>` : ''}${ball}</div>
+        <p style="text-align:center;font-weight:700;margin:12px 0">${prompt}</p>
+        <div class="nums">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-mv='{"n":${n}}' ${st.res || !c.my ? 'disabled' : ''}>${['☝️', '✌️', '🤟', '🖖', '🖐️', '👍'][n - 1]} ${n}</button>`).join('')}</div>`; },
+  };
+
+  // ---------- HANGMAN (the man is hanged step by step) ----------
+  const WORDS = ['SCHOOL','TEACHER','LIBRARY','PENCIL','CANTEEN','HOMEWORK','CRICKET','MONSOON','BIRYANI','SCIENCE','COMPUTER','BENCH','LECTURE','MARKS','CAMPUS','FRIEND','EXAMINATION','NOTEBOOK','BACKPACK','FESTIVAL','CHAPTER','PROJECTOR','HOLIDAY','GARDEN','MOUNTAIN','RAINBOW','ELEPHANT','BICYCLE','CHOCOLATE','TREASURE','JOURNEY','LAPTOP','KEYBOARD','SANDWICH','SUNRISE','VOLLEYBALL','PRACTICE','SILENCE','WINDOW','CALENDAR'];
+  function hangSVG(w, prev) {
+    const PLAT = [0, 0, 0, 0, 8, 24, 50, 88], LEAN = [0, 0, 0, 0, 0, 3, 8, 0], DROP = [0, 0, 0, 0, 0, 0, 0, 26], LOOP = [46, 70, 91, 91, 91, 91, 91, 117];
+    const face = ['smile', 'smile', 'worry', 'worry', 'scared', 'scared', 'scared', 'dead'][w], armsUp = w >= 3 && w < 7, changed = prev !== w;
+    const anim = (attr, from, to) => (changed && from !== to ? `<animate attributeName="${attr}" from="${from}" to="${to}" dur=".7s" fill="freeze"/>` : '');
+    const rot = (from, to, cx, cy) => (changed && from !== to ? `<animateTransform attributeName="transform" type="rotate" from="${from} ${cx} ${cy}" to="${to} ${cx} ${cy}" dur=".8s" fill="freeze"/>` : '');
+    const mouth = face === 'smile' ? '<path class="man" d="M124 83 Q130 89 136 83"/>' : face === 'worry' ? '<path class="man" d="M124 86 L136 86"/>' : face === 'scared' ? '<ellipse cx="130" cy="85" rx="4" ry="5" fill="#fff" stroke="none"/>' : '<path class="man" d="M126 84 L134 84"/><path d="M130 84 L130 92" stroke="#ff6b81" stroke-width="3" stroke-linecap="round"/>';
+    const eyes = face === 'dead' ? '<path class="man" style="stroke-width:2.5" d="M122 72 L128 78 M128 72 L122 78 M132 72 L138 78 M138 72 L132 78"/>' : '<circle cx="125" cy="76" r="2" fill="#fff" stroke="none"/><circle cx="135" cy="76" r="2" fill="#fff" stroke="none"/>';
+    const arms = armsUp ? '<path class="man" d="M130 100 L112 84 M130 100 L148 84"/>' : '<path class="man" d="M130 100 L114 122 M130 100 L146 122"/>';
+    const swing = w === 7 ? '<animateTransform attributeName="transform" type="rotate" values="-5 130 20;5 130 20;-5 130 20" dur="1.8s" repeatCount="indefinite" begin=".7s"/>' : '';
+    return `<svg viewBox="0 0 220 232" aria-label="Hangman">
+      <line class="st" x1="20" y1="218" x2="200" y2="218"/>
+      <path class="gal" d="M40 218 L40 20 L150 20 M40 62 L82 20"/>
+      <path class="st" d="M75 178 L75 218 M170 178 L170 218" style="stroke-width:4"/>
+      <g transform="rotate(${PLAT[w]} 90 174)"><rect x="90" y="170" width="80" height="8" rx="3" fill="#8a6a4a"/>${rot(PLAT[prev], PLAT[w], 90, 174)}</g>
+      <g>${swing}
+        <line class="rope" x1="130" y1="20" x2="130" y2="${LOOP[w]}">${anim('y2', LOOP[prev], LOOP[w])}</line>
+        <g transform="translate(0 ${DROP[w]})">${changed && DROP[prev] !== DROP[w] ? `<animateTransform attributeName="transform" type="translate" from="0 ${DROP[prev]}" to="0 ${DROP[w]}" dur=".6s" fill="freeze" begin=".35s"/>` : ''}
+          <g transform="rotate(${LEAN[w]} 130 168)">${rot(LEAN[prev], LEAN[w], 130, 168)}
+            <circle class="man" cx="130" cy="78" r="13" style="fill:#1b1b2f"/>${eyes}${mouth}
+            <path class="man" d="M130 91 L130 130 M130 130 L118 166 M130 130 L142 166"/>${arms}</g></g>
+        <ellipse class="rope" cx="130" cy="${LOOP[w]}" rx="9" ry="4" style="stroke-width:3.5">${anim('cy', LOOP[prev], LOOP[w])}</ellipse>
+      </g></svg>`;
+  }
+  // Two-sided hangman: each player secretly picks a word for the other; each has their own man; first to complete the other's word wins,
+  // and if your own man is hanged (7 wrong) you lose.
+  const HM2 = {
+    freeStart: true,
+    init: (local) => ({ ph: 'setup', words: [null, local ? WORDS[rnd(WORDS.length)] : null], g: [[], []], wrong: [0, 0] }),
+    apply(st, mv, who) { const s = clone(st); if (s.res) return null;
+      if (s.ph === 'setup') { const w = String(mv.word || '').toUpperCase(); if (!/^[A-Z]{3,12}$/.test(w) || s.words[who]) return null;
+        s.words[who] = w; if (s.words[0] && s.words[1]) { s.ph = 'play'; return { st: s, next: 0 }; } return { st: s, next: null }; }
+      const ch = String(mv.ch || '').toUpperCase(); if (!/^[A-Z]$/.test(ch) || s.g[who].includes(ch)) return null;
+      const target = s.words[1 - who]; s.g[who].push(ch); if (!target.includes(ch)) s.wrong[who]++;
+      if ([...target].every((x) => s.g[who].includes(x))) s.res = { w: who }; else if (s.wrong[who] >= 7) s.res = { w: 1 - who };
+      return { st: s, next: s.res ? null : 1 - who }; },
+    ai(st, who, d) { const order = 'ETAOINSHRDLUCMFWYPVBGKQJXZ'; const l = [...order].filter((x) => !st.g[1].includes(x)); const t = st.words[0], hit = l.filter((x) => t.includes(x));
+      return { ch: Math.random() < [.2, .5, .85][lvl(d)] && hit.length ? hit[0] : l[rnd(l.length)] }; },
+    reconcile: (st, ui, me) => (st.ph === 'setup' && ui.sent && !st.words[me] ? { word: ui.sent } : null),
+    act(ui, a) { if (a === 'ready') { const el = document.querySelector('.gm #hmw'); const w = (el ? el.value : '').trim().toUpperCase();
+      if (!/^[A-Z]{3,12}$/.test(w)) { PH.toast('Use 3–12 letters (A–Z only)', 'error'); return; } ui.sent = w; return { mv: { word: w } }; } },
+    view(st, c) {
+      if (st.ph === 'setup') {
+        if (st.words[c.me]) return `<div class="card empty"><div class="em">⏳</div><b>Waiting for your opponent to choose a word…</b><p class="muted small" style="margin-top:6px">Your word for them: <b>${esc(st.words[c.me])}</b></p></div>`;
+        return `<div class="card stack" style="text-align:center"><b>Choose a secret word for your opponent</b><p class="muted small">3–12 letters. They will try to guess it, and you will guess theirs.</p>
+          <input class="input" id="hmw" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="e.g. LIBRARY" style="text-align:center;letter-spacing:3px;text-transform:uppercase" />
+          <button class="btn" data-act="ready">Lock it in ✓</button></div>`; }
+      const me = c.me, op = 1 - me, prev = c.ui.hw || [0, 0]; c.ui.hw = [st.wrong[me], st.wrong[op]];
+      const target = st.words[op], mine = st.words[me], myG = st.g[me], opG = st.g[op];
+      const side = (who, label, w, pv) => `<div class="hm-wrap hm2" style="flex:1;min-width:0"><b class="small">${label}</b>${hangSVG(w, pv)}<div class="small muted">${w >= 7 ? '☠️ Hanged!' : `❤️ ${7 - w} left`}</div></div>`;
+      return `<div style="display:flex;gap:8px">${side(me, 'You', st.wrong[me], prev[0])}${side(op, 'Opponent', st.wrong[op], prev[1])}</div>
+        <div class="muted small" style="text-align:center;margin-top:6px">Their word — you are guessing</div>
+        <div class="word">${[...target].map((x) => `<span>${myG.includes(x) || st.res ? x : '&nbsp;'}</span>`).join('')}</div>
+        <div class="muted small" style="text-align:center;margin-top:8px">Your word — they are guessing</div>
+        <div class="word">${[...mine].map((x) => `<span>${opG.includes(x) || st.res ? x : '&nbsp;'}</span>`).join('')}</div>
+        <p style="text-align:center;font-weight:700;margin:8px 0">${st.res ? '' : c.my ? '👉 Your turn — guess a letter' : '⏳ Opponent is guessing…'}</p>
+        <div class="kb">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((x) => `<button class="${myG.includes(x) ? (target.includes(x) ? 'ok' : 'no') : ''}" data-mv='{"ch":"${x}"}' ${myG.includes(x) || st.res || !c.my ? 'disabled' : ''}>${x}</button>`).join('')}</div>`; },
+  };
+
+  // Hangman has two modes (chosen when you start): 1 = Classic (random word, take turns), 2 = Two sides (each picks a secret word)
+  const HM1 = {
+    init: () => ({ w: WORDS[rnd(WORDS.length)], g: [], wrong: 0 }),
+    apply(st, mv, who) { const s = clone(st), ch = String(mv.ch || '').toUpperCase(); if (s.res || !/^[A-Z]$/.test(ch) || s.g.includes(ch)) return null; s.g.push(ch); if (!s.w.includes(ch)) s.wrong++;
+      if ([...s.w].every((x) => s.g.includes(x))) s.res = { w: who }; else if (s.wrong >= 7) s.res = { w: 'draw' };
+      return { st: s, next: s.res ? null : 1 - who }; },
+    ai(st, who, d) { const order = 'ETAOINSHRDLUCMFWYPVBGKQJXZ'; const l = [...order].filter((x) => !st.g.includes(x)); return { ch: Math.random() < [.25, .8, .97][lvl(d)] ? l[0] : l[rnd(l.length)] }; },
+    view(st, c) { const prev = c.ui.hw == null ? st.wrong : c.ui.hw; c.ui.hw = st.wrong;
+      return `<div class="hm-wrap">${hangSVG(st.wrong, prev)}<div class="small muted">${st.wrong >= 7 ? '☠️ The man is hanged!' : `❤️ ${7 - st.wrong} lives left`}${st.wrong ? ` · wrong: ${st.g.filter((x) => !st.w.includes(x)).join(' ')}` : ''}</div>
+        <div class="word">${[...st.w].map((x) => `<span>${st.g.includes(x) || st.res ? x : '&nbsp;'}</span>`).join('')}</div></div>
+        <p class="muted small" style="text-align:center;margin-bottom:8px">Take turns guessing letters. Whoever completes the word wins — don't let the man hang!</p>
+        <div class="kb">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((x) => `<button class="${st.g.includes(x) ? (st.w.includes(x) ? 'ok' : 'no') : ''}" data-mv='{"ch":"${x}"}' ${st.g.includes(x) || st.res || !c.my ? 'disabled' : ''}>${x}</button>`).join('')}</div>`; },
+  };
+
+  const HM = {
+    freeStart: true,
+    init: (local, o) => (o && o.size === 2 ? HM2.init(local) : HM1.init()),
+    apply: (st, mv, who) => (st.ph ? HM2 : HM1).apply(st, mv, who),
+    ai: (st, who, d) => (st.ph ? HM2 : HM1).ai(st, who, d),
+    view: (st, c) => (st.ph ? HM2 : HM1).view(st, c),
+    reconcile: (st, ui, me) => (st.ph ? HM2.reconcile(st, ui, me) : null),
+    act: (ui, a, v, st, c) => (st.ph ? HM2.act(ui, a, v, st, c) : undefined),
+  };
+
+  // ---------- BINGO (arrange your own board, cross out called numbers on both boards, first 5 lines wins) ----------
+  const BL = [...range(5).map((r) => range(5).map((k) => r * 5 + k)), ...range(5).map((c) => range(5).map((k) => k * 5 + c)), [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]];
+  const bLines = (b, called) => BL.filter((l) => l.every((i) => called.includes(b[i])));
+  const BINGO = {
+    freeStart: true,
+    init: (local) => ({ ph: 'setup', bd: [null, local ? shuffle(range(25, 1)) : null], called: [], last: null }),
+    apply(st, mv, who) { const s = clone(st); if (s.res) return null;
+      if (s.ph === 'setup') { const b = mv.setup; if (!Array.isArray(b) || b.length !== 25 || new Set(b).size !== 25 || b.some((x) => !(x >= 1 && x <= 25)) || s.bd[who]) return null;
+        s.bd[who] = b; if (s.bd[0] && s.bd[1]) { s.ph = 'play'; return { st: s, next: 0 }; } return { st: s, next: null }; }
+      const n = mv.n; if (!(n >= 1 && n <= 25) || s.called.includes(n)) return null; s.called.push(n); s.last = { n, by: who };
+      const a = bLines(s.bd[0], s.called).length >= 5, b = bLines(s.bd[1], s.called).length >= 5;
+      if (a || b) s.res = { w: a && b ? 'draw' : a ? 0 : 1 }; return { st: s, next: s.res ? null : 1 - who }; },
+    ai(st, who, d) { const b = st.bd[1], un = range(25, 1).filter((x) => !st.called.includes(x)); if (blunder(d)) return { n: un[rnd(un.length)] }; let best = -1, pick = [];
+      for (const n of un) { let sc = 0; for (const l of BL) if (l.some((i) => b[i] === n)) sc += l.filter((i) => st.called.includes(b[i])).length ** 2 + 1; if (sc > best) { best = sc; pick = [n]; } else if (sc === best) pick.push(n); }
+      return { n: pick[rnd(pick.length)] }; },
+    reconcile: (st, ui, me) => (st.ph === 'setup' && ui.sent && !st.bd[me] ? { setup: ui.sent } : null),
+    act(ui, a, v, st, c) {
+      if (!ui.board) { ui.board = Array(25).fill(0); ui.sel = 1; }
+      const nextFree = () => { const used = new Set(ui.board); ui.sel = range(25, 1).find((n) => !used.has(n)) || null; };
+      if (a === 'rand') { ui.board = shuffle(range(25, 1)); ui.sel = null; }
+      else if (a === 'clear') { ui.board = Array(25).fill(0); ui.sel = 1; }
+      else if (a === 'pick') ui.sel = +v;
+      else if (a === 'cell') { const i = +v; if (ui.board[i]) { ui.board[i] = 0; nextFree(); } else if (ui.sel) { ui.board[i] = ui.sel; nextFree(); } }
+      else if (a === 'ready') { if (ui.board.some((x) => !x)) { PH.toast('Fill all 25 squares first', 'error'); return; } ui.sent = ui.board.slice(); return { mv: { setup: ui.sent } }; }
+    },
+    view(st, c) {
+      const ui = c.ui; if (!ui.board) { ui.board = Array(25).fill(0); ui.sel = 1; }
+      if (st.ph === 'setup') {
+        if (st.bd[c.me]) return `<div class="card empty"><div class="em">⏳</div><b>Waiting for your opponent to get ready…</b></div><div class="bgrid" style="margin-top:12px">${st.bd[c.me].map((x) => `<button disabled>${x}</button>`).join('')}</div>`;
+        const used = new Set(ui.board), left = range(25, 1).filter((n) => !used.has(n));
+        return `<p class="muted small" style="text-align:center;margin-bottom:8px"><b>Arrange your board.</b> Tap 🎲 to place 1–25 randomly, or pick a number below and tap a square. Tap a filled square to remove it.</p>
+          <div class="row" style="margin-bottom:10px"><button class="btn small ghost grow" data-act="rand">🎲 Random</button><button class="btn small ghost grow" data-act="clear">🧹 Clear</button></div>
+          <div class="bgrid">${ui.board.map((x, i) => `<button class="${x ? '' : 'empty'}" data-act="cell" data-v="${i}">${x || '·'}</button>`).join('')}</div>
+          <div class="muted small" style="margin:12px 0 6px">Numbers left (${left.length})</div><div class="pal">${left.map((n) => `<button class="${ui.sel === n ? 'sel' : ''}" data-act="pick" data-v="${n}">${n}</button>`).join('') || '<span class="muted small">All placed ✓</span>'}</div>
+          <button class="btn" style="margin-top:14px" data-act="ready" ${left.length ? 'disabled' : ''}>I'm ready ✓</button>`;
+      }
+      const mine = st.bd[c.me], ml = bLines(mine, st.called), ol = bLines(st.bd[1 - c.me], st.called), inLine = new Set(ml.flat()), L = st.last;
+      const letters = (n) => `<div class="letters">${[...'BINGO'].map((ch, i) => `<b class="${i < n ? 'on' : ''}">${ch}</b>`).join('')}</div>`;
+      return `<div class="stack"><div><div class="muted small" style="text-align:center;margin-bottom:4px">You</div>${letters(ml.length)}</div>
+        <div><div class="muted small" style="text-align:center;margin-bottom:4px">Opponent</div>${letters(ol.length)}</div>
+        <p style="text-align:center;font-weight:700">${st.res ? '' : c.my ? '👉 Your turn — tap a number to call it' : '⏳ Opponent is calling…'}${L ? `<br/><span class="muted small">Last called: <b>${L.n}</b> (${L.by === c.me ? 'you' : 'opponent'})</span>` : ''}</p>
+        <div class="bgrid">${mine.map((x) => { const hit = st.called.includes(x); return `<button class="${hit ? 'hit' : ''} ${L && L.n === x ? 'fresh' : ''} ${inLine.has(mine.indexOf(x)) ? 'line' : ''}" data-mv='{"n":${x}}' ${hit || st.res || !c.my ? 'disabled' : ''}>${x}</button>`; }).join('')}</div>
+        <p class="muted small" style="text-align:center">Called numbers are crossed out on both boards. Complete 5 lines (B-I-N-G-O) to win!</p></div>`;
+    },
+  };
+
+  // ---------- CONNECT FOUR ----------
+  const C4W = (() => { const w = []; for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const cells = range(4).map((k) => [r + dr * k, c + dc * k]); if (cells.every(([y, x]) => y >= 0 && y < 6 && x >= 0 && x < 7)) w.push(cells.map(([y, x]) => y * 7 + x)); } return w; })();
+  const c4win = (b) => { for (const w of C4W) { const v = b[w[0]]; if (v !== '' && w.every((i) => b[i] === v)) return { w: v, line: w }; } return null; };
+  const c4row = (b, c) => { for (let r = 5; r >= 0; r--) if (b[r * 7 + c] === '') return r; return -1; };
+  const c4score = (b, me) => { let s = 0; for (const w of C4W) { let m = 0, o = 0; for (const i of w) { if (b[i] === '') continue; b[i] === me ? m++ : o++; } if (m && o) continue; s += m === 3 ? 50 : m === 2 ? 5 : 0; s -= o === 3 ? 60 : o === 2 ? 5 : 0; } for (let r = 0; r < 6; r++) if (b[r * 7 + 3] === me) s += 6; return s; };
+  function c4search(b, d, a, be, turn, me) { const w = c4win(b); if (w) return w.w === me ? 100000 + d : -100000 - d; const cols = [3, 2, 4, 1, 5, 0, 6].filter((c) => b[c] === ''); if (!cols.length) return 0; if (d === 0) return c4score(b, me);
+    if (turn === me) { let best = -Infinity; for (const c of cols) { const i = c4row(b, c) * 7 + c; b[i] = turn; best = Math.max(best, c4search(b, d - 1, a, be, 1 - turn, me)); b[i] = ''; a = Math.max(a, best); if (a >= be) break; } return best; }
+    let best = Infinity; for (const c of cols) { const i = c4row(b, c) * 7 + c; b[i] = turn; best = Math.min(best, c4search(b, d - 1, a, be, 1 - turn, me)); b[i] = ''; be = Math.min(be, best); if (a >= be) break; } return best; }
+  const C4 = {
+    init: () => ({ g: Array(42).fill(''), last: -1 }),
+    apply(st, mv, who) { const s = clone(st), c = mv.c; if (s.res || !(c >= 0 && c <= 6)) return null; const r = c4row(s.g, c); if (r < 0) return null; const i = r * 7 + c; s.g[i] = who; s.last = i;
+      const w = c4win(s.g); if (w) s.res = { w: who, line: w.line }; else if (s.g.every((x) => x !== '')) s.res = { w: 'draw' };
+      return { st: s, next: s.res ? null : 1 - who }; },
+    ai(st, who, d) { const b = st.g.slice(), cols = [3, 2, 4, 1, 5, 0, 6].filter((c) => b[c] === ''); if (blunder(d)) return { c: cols[rnd(cols.length)] }; const dep = [1, 2, 4][lvl(d)]; let best = -Infinity, pick = [];
+      for (const c of cols) { const i = c4row(b, c) * 7 + c; b[i] = who; const sc = c4search(b, dep, -Infinity, Infinity, 1 - who, who); b[i] = ''; if (sc > best) { best = sc; pick = [c]; } else if (sc === best) pick.push(c); }
+      return { c: pick[rnd(pick.length)] }; },
+    view: (st, c) => `<p style="text-align:center;font-weight:700;margin-bottom:10px">${st.res ? '' : c.my ? '👉 Your turn — tap a column' : '⏳ Opponent is thinking…'} <span style="color:${c.me === 0 ? '#ff6b6b' : '#f4c430'}">● You</span></p>
+      <div class="c4">${range(42).map((i) => `<button class="${st.res && st.res.line && st.res.line.includes(i) ? 'w' : ''}" data-mv='{"c":${i % 7}}' ${st.res || !c.my ? 'disabled' : ''}>${st.g[i] !== '' ? `<i class="p${st.g[i]} ${i === st.last ? 'new' : ''}"></i>` : ''}</button>`).join('')}</div>
+      <p class="muted small" style="text-align:center;margin-top:10px">Drop coins and connect four in a row — across, up or diagonal.</p>`,
+  };
+
+  // ---------- CHESS (full rules: check, checkmate, castling, en passant, promotion) ----------
+  const CH = (() => {
+    const inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+    const NO = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]], KO = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]], RD = [[-1,0],[1,0],[0,-1],[0,1]], BD = [[-1,-1],[-1,1],[1,-1],[1,1]];
+    const V = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
+    const startB = () => { const b = Array(64).fill(''), back = ['R','N','B','Q','K','B','N','R']; for (let c = 0; c < 8; c++) { b[c] = 'b' + back[c]; b[8 + c] = 'bP'; b[48 + c] = 'wP'; b[56 + c] = 'w' + back[c]; } return b; };
+    function attacked(b, sq, by) { const r = sq >> 3, c = sq & 7, pr = by === 'w' ? r + 1 : r - 1;
+      for (const dc of [-1, 1]) if (inb(pr, c + dc) && b[pr * 8 + c + dc] === by + 'P') return true;
+      for (const [dr, dc] of NO) if (inb(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === by + 'N') return true;
+      for (const [dr, dc] of KO) if (inb(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === by + 'K') return true;
+      for (const [dirs, kinds] of [[RD, 'RQ'], [BD, 'BQ']]) for (const [dr, dc] of dirs) { let y = r + dr, x = c + dc; while (inb(y, x)) { const p = b[y * 8 + x]; if (p) { if (p[0] === by && kinds.includes(p[1])) return true; break; } y += dr; x += dc; } }
+      return false; }
+    function pseudo(st, col) { const b = st.b, out = [], opp = col === 'w' ? 'b' : 'w', add = (f, t, x) => out.push({ f, t, ...x });
+      for (let i = 0; i < 64; i++) { const p = b[i]; if (!p || p[0] !== col) continue; const t = p[1], r = i >> 3, c = i & 7;
+        if (t === 'P') { const dir = col === 'w' ? -1 : 1, sr = col === 'w' ? 6 : 1, one = (r + dir) * 8 + c;
+          if (inb(r + dir, c) && !b[one]) { add(i, one); if (r === sr && !b[one + dir * 8]) add(i, one + dir * 8, { dbl: 1 }); }
+          for (const dc of [-1, 1]) { const nr = r + dir, nc = c + dc; if (!inb(nr, nc)) continue; const to = nr * 8 + nc; if (b[to] && b[to][0] === opp) add(i, to); else if (to === st.ep) add(i, to, { ep: 1 }); } }
+        else if (t === 'N' || t === 'K') { for (const [dr, dc] of t === 'N' ? NO : KO) { const nr = r + dr, nc = c + dc; if (!inb(nr, nc)) continue; const to = nr * 8 + nc; if (!b[to] || b[to][0] === opp) add(i, to); }
+          if (t === 'K') { const home = col === 'w' ? 60 : 4;
+            if (i === home && !attacked(b, home, opp)) { const K = col === 'w' ? 'K' : 'k', Q = col === 'w' ? 'Q' : 'q';
+              if (st.cr.includes(K) && !b[home + 1] && !b[home + 2] && b[home + 3] === col + 'R' && !attacked(b, home + 1, opp) && !attacked(b, home + 2, opp)) add(i, home + 2, { cs: 1 });
+              if (st.cr.includes(Q) && !b[home - 1] && !b[home - 2] && !b[home - 3] && b[home - 4] === col + 'R' && !attacked(b, home - 1, opp) && !attacked(b, home - 2, opp)) add(i, home - 2, { cs: 2 }); } } }
+        else { const dirs = t === 'R' ? RD : t === 'B' ? BD : [...RD, ...BD]; for (const [dr, dc] of dirs) { let y = r + dr, x = c + dc; while (inb(y, x)) { const to = y * 8 + x; if (!b[to]) add(i, to); else { if (b[to][0] === opp) add(i, to); break; } y += dr; x += dc; } } } }
+      return out; }
+    function make(st, m) { const b = st.b.slice(), p = b[m.f], col = p[0], cap = b[m.t]; let cr = st.cr, ep = -1;
+      b[m.t] = p; b[m.f] = ''; if (m.ep) b[m.t + (col === 'w' ? 8 : -8)] = '';
+      if (m.cs === 1) { b[m.f + 1] = col + 'R'; b[m.f + 3] = ''; } if (m.cs === 2) { b[m.f - 1] = col + 'R'; b[m.f - 4] = ''; }
+      if (p[1] === 'P' && ((m.t >> 3) === 0 || (m.t >> 3) === 7)) b[m.t] = col + 'Q';
+      if (m.dbl) ep = (m.f + m.t) / 2;
+      if (p[1] === 'K') cr = cr.replace(col === 'w' ? /[KQ]/g : /[kq]/g, '');
+      for (const [sq, ch] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (m.f === sq || m.t === sq) cr = cr.replace(ch, '');
+      return { b, cr, ep, half: p[1] === 'P' || cap || m.ep ? 0 : (st.half || 0) + 1, last: [m.f, m.t] }; }
+    const kingSq = (b, col) => b.indexOf(col + 'K');
+    const legal = (st, col) => pseudo(st, col).filter((m) => { const n = make(st, m); return !attacked(n.b, kingSq(n.b, col), col === 'w' ? 'b' : 'w'); });
+    const inCheck = (st, col) => attacked(st.b, kingSq(st.b, col), col === 'w' ? 'b' : 'w');
+    const evalSt = (st) => { let s = 0; for (let i = 0; i < 64; i++) { const p = st.b[i]; if (!p) continue; const r = i >> 3, c = i & 7, ctr = 7 - Math.abs(c - 3.5) - Math.abs(r - 3.5), bonus = 'NBP'.includes(p[1]) ? ctr * 4 : p[1] === 'Q' ? ctr : 0; s += (p[0] === 'w' ? 1 : -1) * (V[p[1]] + bonus); } return s; };
+    function search(st, col, d, a, be) { const moves = legal(st, col); if (!moves.length) return inCheck(st, col) ? (col === 'w' ? -99999 - d : 99999 + d) : 0; if (d === 0) return evalSt(st);
+      moves.sort((x, y) => (st.b[y.t] ? V[st.b[y.t][1]] : 0) - (st.b[x.t] ? V[st.b[x.t][1]] : 0)); const nx = col === 'w' ? 'b' : 'w';
+      if (col === 'w') { let best = -Infinity; for (const m of moves) { best = Math.max(best, search(make(st, m), nx, d - 1, a, be)); a = Math.max(a, best); if (a >= be) break; } return best; }
+      let best = Infinity; for (const m of moves) { best = Math.min(best, search(make(st, m), nx, d - 1, a, be)); be = Math.min(be, best); if (a >= be) break; } return best; }
+    return {
+      init: () => ({ b: startB(), cr: 'KQkq', ep: -1, half: 0, last: null, tn: 'w' }), legal, inCheck, kingSq,
+      apply(st, mv, who) { const col = who ? 'b' : 'w', opp = who ? 'w' : 'b'; if (st.res) return null; const m = legal(st, col).find((x) => x.f === mv.f && x.t === mv.t); if (!m) return null;
+        const n = make(st, m); n.tn = opp; const left = legal(n, opp);
+        if (!left.length) n.res = inCheck(n, opp) ? { w: who } : { w: 'draw' };
+        else if (n.half >= 100 || n.b.every((p) => !p || p[1] === 'K')) n.res = { w: 'draw' };
+        return { st: n, next: n.res ? null : 1 - who }; },
+      ai(st, who, d) { const col = who ? 'b' : 'w', nx = who ? 'w' : 'b', moves = shuffle(legal(st, col)); if (moves.length && blunder(d)) return { f: moves[0].f, t: moves[0].t }; const dep = [1, 1, 2][lvl(d)]; let best = null, bs = who ? Infinity : -Infinity;
+        for (const m of moves) { const sc = search(make(st, m), nx, dep, -Infinity, Infinity); if (who ? sc < bs : sc > bs) { bs = sc; best = m; } }
+        return best ? { f: best.f, t: best.t } : null; },
+      act(ui, a, v, st, c) { if (a !== 'sq' || !c.my || st.res) return; const i = +v, col = c.me ? 'b' : 'w';
+        if (ui.sel != null && legal(st, col).some((m) => m.f === ui.sel && m.t === i)) { const mv = { f: ui.sel, t: i }; ui.sel = null; return { mv }; }
+        ui.sel = st.b[i] && st.b[i][0] === col && ui.sel !== i ? i : null; },
+      view(st, c) { const col = c.me ? 'b' : 'w', G = { wK: '♚', wQ: '♛', wR: '♜', wB: '♝', wN: '♞', wP: '♟', bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟' };
+        const mv = c.ui.sel != null ? legal(st, col).filter((m) => m.f === c.ui.sel).map((m) => m.t) : [], chk = !st.res && inCheck(st, st.tn) ? kingSq(st.b, st.tn) : -1;
+        return `<p style="text-align:center;font-weight:700;margin-bottom:10px">${st.res ? '' : c.my ? `👉 Your move (${c.me ? 'Black' : 'White'})${chk >= 0 && st.tn === col ? ' — <span style="color:var(--bad)">CHECK!</span>' : ''}` : '⏳ Opponent is thinking…'}</p>
+          <div class="chess">${range(64).map((d) => { const i = c.me ? 63 - d : d, r = i >> 3, cc = i & 7, p = st.b[i];
+            return `<button class="${(r + cc) % 2 ? 'dk' : ''} ${st.last && (st.last[0] === i || st.last[1] === i) ? 'last' : ''} ${c.ui.sel === i ? 'sel' : ''} ${chk === i ? 'chk' : ''} ${mv.includes(i) ? 'mv' : ''} ${mv.includes(i) && p ? 'cap' : ''}" data-act="sq" data-v="${i}">${p ? `<span class="pc ${p[0]}">${G[p] + '\uFE0E'}</span>` : ''}</button>`; }).join('')}</div>
+          <p class="muted small" style="text-align:center;margin-top:10px">Tap a piece, then a highlighted square. Pawns promote to a queen.</p>`; },
+    };
+  })();
+
+  // ---------- UNO ----------
+  const UC = { R: '#e63946', Y: '#e8b923', G: '#2a9d5c', B: '#2e6fd8' };
+  const unoSym = (c) => { const v = c.slice(1); return v === 'S' ? '⦸' : v === 'V' ? '⇄' : v === 'D' ? '+2' : v === 'N' ? '★' : v === 'F' ? '+4' : v; };
+  const unoDeck = () => { const d = []; for (const col of 'RYGB') { d.push(col + '0'); for (const v of ['1','2','3','4','5','6','7','8','9','S','V','D']) d.push(col + v, col + v); } for (let i = 0; i < 4; i++) d.push('WN', 'WF'); return d; };
+  const unoDraw = (s, who, n) => { for (let k = 0; k < n; k++) { if (!s.deck.length) { const top = s.disc.pop(); s.deck = shuffle(s.disc); s.disc = [top]; } if (s.deck.length) s.hands[who].push(s.deck.pop()); } };
+  const UNO = {
+    init() { const s = { deck: shuffle(unoDeck()), disc: [], hands: [[], []], col: 'R', last: null };
+      for (let i = 0; i < 7; i++) { s.hands[0].push(s.deck.pop()); s.hands[1].push(s.deck.pop()); }
+      let first = s.deck.pop(); while (!/^[RYGB][0-9]$/.test(first)) { s.deck.unshift(first); first = s.deck.pop(); } s.disc.push(first); s.col = first[0]; return s; },
+    playable: (st, card) => card[0] === 'W' || card[0] === st.col || card.slice(1) === st.disc[st.disc.length - 1].slice(1),
+    apply(st, mv, who) { const s = clone(st); if (s.res) return null; const opp = 1 - who;
+      if (mv.d) { unoDraw(s, who, 1); s.last = { who, t: 'draw', n: 1 }; return { st: s, next: opp }; }
+      const card = s.hands[who][mv.p]; if (!card || !UNO.playable(s, card)) return null;
+      if (card[0] === 'W' && !'RYGB'.includes(mv.c)) return null;
+      s.hands[who].splice(mv.p, 1); s.disc.push(card); s.col = card[0] === 'W' ? mv.c : card[0]; s.last = { who, t: 'play', card, col: s.col }; let next = opp; const v = card.slice(1);
+      if (v === 'S' || v === 'V') next = who; else if (v === 'D') { unoDraw(s, opp, 2); s.last.n = 2; next = who; } else if (v === 'F') { unoDraw(s, opp, 4); s.last.n = 4; next = who; }
+      if (!s.hands[who].length) { s.res = { w: who }; return { st: s, next: null }; } return { st: s, next }; },
+    ai(st, who, d) { const h = st.hands[who], pl = h.map((c, i) => ({ c, i })).filter((x) => UNO.playable(st, x.c));
+      if (!pl.length) return { d: 1 };
+      if (blunder(d)) { const x = pl[rnd(pl.length)]; return { p: x.i, c: ['R', 'Y', 'G', 'B'][rnd(4)] }; }
+      const cnt = { R: 0, Y: 0, G: 0, B: 0 }; h.forEach((c) => { if (c[0] !== 'W') cnt[c[0]]++; }); const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      const nonWild = pl.filter((x) => x.c[0] !== 'W'), action = nonWild.filter((x) => 'SVD'.includes(x.c[1]));
+      const choice = action.length ? action[0] : nonWild.length ? nonWild[rnd(nonWild.length)] : pl[0];
+      return { p: choice.i, c: best }; },
+    act(ui, a, v, st, c) { if (!c.my || st.res) return; const hand = st.hands[c.me];
+      if (a === 'draw') return { mv: { d: 1 } };
+      if (a === 'play') { const i = +v; if (!UNO.playable(st, hand[i])) { PH.toast("You can't play that card now", 'error'); return; } if (hand[i][0] === 'W') { ui.wild = i; return; } return { mv: { p: i } }; }
+      if (a === 'color') { const i = ui.wild; ui.wild = null; return { mv: { p: i, c: v } }; }
+      if (a === 'cancel') ui.wild = null; },
+    view(st, c) { const mine = st.hands[c.me], oppN = st.hands[1 - c.me].length, top = st.disc[st.disc.length - 1], L = st.last;
+      const msg = L ? (L.t === 'draw' ? `${L.who === c.me ? 'You' : 'Opponent'} drew a card` : `${L.who === c.me ? 'You' : 'Opponent'} played ${unoSym(L.card)}${L.n ? ` — ${L.who === c.me ? 'opponent' : 'you'} draw ${L.n}` : ''}`) : 'Match the colour or the number!';
+      const card = (cd, cls = '', attrs = '') => `<button class="uno-card ${cd[0]} ${cls}" ${attrs}><span>${unoSym(cd)}</span></button>`;
+      return `<div style="text-align:center"><div class="muted small">Opponent · ${oppN} card${oppN === 1 ? '' : 's'} ${oppN === 1 ? '<span class="unotag">UNO!</span>' : ''}</div>
+        <div class="opp" style="margin-top:8px">${range(Math.min(oppN, 12)).map(() => '<div class="uno-card back"><span>UNO</span></div>').join('')}</div></div>
+        <div class="uno-mid"><button class="uno-card back big ${c.my && !st.res ? 'play' : ''}" data-act="draw" ${c.my && !st.res ? '' : 'disabled'}><span>DRAW</span></button>
+          <div style="text-align:center">${card(top, 'big top')}<div class="small" style="margin-top:8px"><span class="ring-col" style="color:${UC[st.col]}"></span> ${{ R: 'Red', Y: 'Yellow', G: 'Green', B: 'Blue' }[st.col]}</div></div></div>
+        <p style="text-align:center;font-weight:700;min-height:22px">${st.res ? '' : c.my ? '👉 Your turn — play a card or draw' : '⏳ Opponent is playing…'}</p><p class="muted small" style="text-align:center">${msg}</p>
+        ${c.ui.wild != null ? `<div class="card" style="margin:10px 0;text-align:center"><b>Choose a colour</b><div class="row" style="justify-content:center;margin-top:10px">${Object.entries(UC).map(([k, v]) => `<button class="chip" style="background:${v};border:0;color:#fff;width:58px;height:44px" data-act="color" data-v="${k}"></button>`).join('')}</div><button class="link" data-act="cancel" style="margin-top:8px">Cancel</button></div>` : ''}
+        <div class="muted small" style="margin-top:6px">Your cards (${mine.length})</div>
+        <div class="hand">${mine.map((cd, i) => { const ok = c.my && !st.res && UNO.playable(st, cd); return card(cd, ok ? 'play' : (c.my && !st.res ? 'dim' : ''), `data-act="play" data-v="${i}"`); }).join('')}</div>`; },
+  };
+
+  // ---------- DOTS & BOXES (4x4, 5x5 or 6x6 boxes) ----------
+  const DB_SIDES = (s, r, c) => [s.h[r][c], s.h[r + 1][c], s.v[r][c], s.v[r][c + 1]].filter((x) => x >= 0).length;
+  const DB = {
+    init: (local, o) => { const n = (o && o.size) || 4; return { n, h: range(n + 1).map(() => Array(n).fill(-1)), v: range(n).map(() => Array(n + 1).fill(-1)), own: Array(n * n).fill(-1), sc: [0, 0], last: null }; },
+    apply(st, mv, who) { const s = clone(st), n = s.n || 4, { t, r, c } = mv; if (s.res) return null;
+      if (t === 'h') { if (!(r >= 0 && r <= n && c >= 0 && c < n) || s.h[r][c] >= 0) return null; s.h[r][c] = who; }
+      else if (t === 'v') { if (!(r >= 0 && r < n && c >= 0 && c <= n) || s.v[r][c] >= 0) return null; s.v[r][c] = who; } else return null;
+      s.last = [t, r, c]; const boxes = t === 'h' ? [[r - 1, c], [r, c]] : [[r, c - 1], [r, c]]; let k = 0;
+      for (const [br, bc] of boxes) if (br >= 0 && br < n && bc >= 0 && bc < n && DB_SIDES(s, br, bc) === 4 && s.own[br * n + bc] < 0) { s.own[br * n + bc] = who; s.sc[who]++; k++; }
+      if (s.sc[0] + s.sc[1] === n * n) s.res = { w: s.sc[0] === s.sc[1] ? 'draw' : s.sc[0] > s.sc[1] ? 0 : 1 };
+      return { st: s, next: s.res ? null : k > 0 ? who : 1 - who }; },
+    ai(st, who, d) { const n = st.n || 4, all = []; for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) if (st.h[r][c] < 0) all.push({ t: 'h', r, c }); for (let r = 0; r < n; r++) for (let c = 0; c <= n; c++) if (st.v[r][c] < 0) all.push({ t: 'v', r, c });
+      const scored = all.map((m) => { const x = DB.apply(st, m, who); const gain = x.st.sc[who] - st.sc[who]; let risk = 0; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (x.st.own[r * n + c] < 0 && DB_SIDES(x.st, r, c) === 3) risk++; return { m, gain, risk }; });
+      if (blunder(d)) return all[rnd(all.length)];
+      const grab = scored.filter((x) => x.gain > 0); if (grab.length) return grab.sort((a, b) => b.gain - a.gain)[0].m;
+      const min = Math.min(...scored.map((x) => x.risk)), pool = scored.filter((x) => x.risk === min); return pool[rnd(pool.length)].m; },
+    view(st, c) { const n = st.n || 4, P = 240 / n, O = 24, pc = ['#3ba9ff', '#ff5fa2'], L = st.last || [], act = c.my && !st.res, gp = Math.min(6, P * .1), hw = Math.max(18, P * .45); let svg = '';
+      for (let i = 0; i < n * n; i++) if (st.own[i] >= 0) { const r = Math.floor(i / n), cc = i % n; svg += `<rect class="bx" x="${O + cc * P + 6}" y="${O + r * P + 6}" width="${P - 12}" height="${P - 12}" rx="8" fill="${pc[st.own[i]]}" fill-opacity=".45"/><text x="${O + cc * P + P / 2}" y="${O + r * P + P / 2 + 6}" text-anchor="middle" font-size="${Math.round(P / 3)}" font-weight="800" fill="#fff">${st.own[i] === c.me ? '★' : '✦'}</text>`; }
+      for (let r = 0; r <= n; r++) for (let cc = 0; cc < n; cc++) { const x1 = O + cc * P, y = O + r * P, own = st.h[r][cc]; svg += `<line class="ln ${own >= 0 ? 'p' + own : ''} ${L[0] === 'h' && L[1] === r && L[2] === cc ? 'last' : ''}" x1="${x1 + gp}" y1="${y}" x2="${x1 + P - gp}" y2="${y}"/>${own < 0 && act ? `<rect class="hit" data-mv='{"t":"h","r":${r},"c":${cc}}' x="${x1 + gp}" y="${y - hw / 2}" width="${P - 2 * gp}" height="${hw}"/>` : ''}`; }
+      for (let r = 0; r < n; r++) for (let cc = 0; cc <= n; cc++) { const x = O + cc * P, y1 = O + r * P, own = st.v[r][cc]; svg += `<line class="ln ${own >= 0 ? 'p' + own : ''} ${L[0] === 'v' && L[1] === r && L[2] === cc ? 'last' : ''}" x1="${x}" y1="${y1 + gp}" x2="${x}" y2="${y1 + P - gp}"/>${own < 0 && act ? `<rect class="hit" data-mv='{"t":"v","r":${r},"c":${cc}}' x="${x - hw / 2}" y="${y1 + gp}" width="${hw}" height="${P - 2 * gp}"/>` : ''}`; }
+      for (let r = 0; r <= n; r++) for (let cc = 0; cc <= n; cc++) svg += `<circle class="dt" cx="${O + cc * P}" cy="${O + r * P}" r="${n > 5 ? 3.5 : 5}"/>`;
+      return `<div class="row between" style="margin-bottom:6px"><b style="color:${pc[c.me]}">You ${st.sc[c.me]}</b><span class="muted small">${st.res ? '' : act ? 'Your turn' : 'Opponent…'}</span><b style="color:${pc[1 - c.me]}">Them ${st.sc[1 - c.me]}</b></div>
+        <div class="dots card" style="padding:10px"><svg viewBox="0 0 ${O * 2 + 240} ${O * 2 + 240}">${svg}</svg></div>
+        <p class="muted small" style="text-align:center;margin-top:10px">Tap between two dots to draw a line. Close a box to win it — and move again!</p>`; },
+  };
+
+  const ENG = { tic_tac_toe: TTT, sos: SOS, hand_cricket: HC, hangman: HM, bingo: BINGO, connect_four: C4, chess: CH, uno: UNO, dots_boxes: DB };
+  const GAMES = [
+    { key: 'hand_cricket', name: 'Hand Cricket', em: '🏏', c: '#ffb547' }, { key: 'hangman', name: 'Hangman', em: '🪢', c: '#ff5fa2' },
+    { key: 'sos', name: 'SOS', em: '✍️', c: '#3ba9ff' }, { key: 'bingo', name: 'Bingo', em: '🎱', c: '#c16bff' },
+    { key: 'tic_tac_toe', name: 'Tic-Tac-Toe', em: '❌⭕', c: '#14c99a' }, { key: 'connect_four', name: 'Connect Four', em: '🔴🟡', c: '#2e6fd8' },
+    { key: 'chess', name: 'Chess', em: '♞', c: '#b58863' }, { key: 'uno', name: 'Uno', em: '🃏', c: '#e63946' },
+    { key: 'dots_boxes', name: 'Dots & Boxes', em: '🔲', c: '#22d39a' }, { key: 'flames', name: 'FLAMES', em: '🔥', c: '#ff7a59' }];
+
+  // ============================== LOBBY ==============================
+  let open = false, lockInfo = null;
+  $('#grid').innerHTML = GAMES.map((g) => `<button class="gcard" style="--c:${g.c}" data-g="${g.key}"><span class="badge-dot" data-badge="game:${g.key}"></span><span class="em">${g.em}</span><b>${g.name}</b></button>`).join('');
+  async function checkLock() {
+    try { lockInfo = await PH.rpc('games_open', { p_group: G }); open = lockInfo.open; } catch (e) { open = false; }
+    $('#grid').classList.toggle('locked', !open);
+    $('#lockBox').innerHTML = open ? '' : `<div class="lock fade-in"><div style="font-size:34px">🔒</div><b>The Relax Zone is closed right now</b><p class="muted small" style="margin-top:4px">It opens after college${lockInfo && lockInfo.opens_at ? ` (from ${esc(lockInfo.opens_at)})` : ''} and stays open all day on Sundays and holidays. Study first, play later! 📚</p></div>`;
+  }
+  $('#grid').onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) chooseMode(b.dataset.g); };
+
+  const SIZES = { hangman: [[1, 'Classic', 'Random word · take turns'], [2, 'Two sides', 'Each picks a secret word for the other']], sos: [[5, '5 × 5', 'Quick'], [6, '6 × 6', 'Medium'], [8, '8 × 8', 'Long']], dots_boxes: [[4, '4 × 4', 'Quick'], [5, '5 × 5', 'Medium'], [6, '6 × 6', 'Long']] };
+  function chooseMode(key) {
+    const g = GAMES.find((x) => x.key === key);
+    if (key === 'flames') return flames();
+    const s = sheet(`<h2>${g.em} ${g.name}</h2><div class="stack" style="margin-top:14px">
+      <button class="btn" data-m="online">👥 Play with a classmate</button><button class="btn ghost" data-m="cpu">🤖 Play the computer <span class="muted small">(practice, not ranked)</span></button><button class="btn ghost" data-m="rank">🏆 Class rankings</button></div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; s.close();
+      const go = (m, o) => { if (m === 'cpu') startLocal(key, o); if (m === 'online') pickOpponent(key, o); };
+      if (b.dataset.m === 'rank') return guard(() => rankings(key));
+      const next = (m, o) => (SIZES[key] ? pickSize(key, (o2) => go(m, { ...o, ...o2 })) : go(m, o));
+      if (b.dataset.m === 'cpu') return pickLevel(key, (diff) => next('cpu', { diff }));
+      next(b.dataset.m, {}); };
+  }
+  // computer level: a horizontal slider, starts on Medium and remembers the last choice for each game
+  function pickLevel(key, cb) {
+    const g = GAMES.find((x) => x.key === key), names = ['Easy', 'Medium', 'Hard'], tip = ['Makes plenty of mistakes. Relax and enjoy.', 'A fair match for most players.', 'Plays carefully. Hard to beat.'];
+    let saved = 1; try { const v = localStorage.getItem('ph_gdiff_' + key); if (v !== null && +v >= 0 && +v <= 2) saved = +v; } catch (_) {}
+    const s = sheet(`<h2>${g.em} Computer level</h2>
+      <p class="muted small" style="margin:6px 0 4px">Slide to choose how strong the computer is. It starts on Medium.</p>
+      <div class="lvl"><div class="row between"><b id="lvn">${names[saved]}</b><span class="muted small" id="lvt">${tip[saved]}</span></div>
+        <input type="range" id="lv" min="0" max="2" step="1" value="${saved}" aria-label="Computer level" />
+        <div class="row between small muted"><span>Easy</span><span>Medium</span><span>Hard</span></div></div>
+      ${key === 'hand_cricket' ? '<p class="muted small" style="margin-top:10px">Hand Cricket is mostly luck, so the level changes very little here.</p>' : ''}
+      <button class="btn" id="lvgo" style="margin-top:18px">Start game</button>`);
+    const r = s.el.querySelector('#lv');
+    r.oninput = () => { s.el.querySelector('#lvn').textContent = names[+r.value]; s.el.querySelector('#lvt').textContent = tip[+r.value]; };
+    s.el.querySelector('#lvgo').onclick = () => { try { localStorage.setItem('ph_gdiff_' + key, r.value); } catch (_) {} s.close(); cb(+r.value); };
+  }
+  function pickSize(key, cb) {
+    const g = GAMES.find((x) => x.key === key);
+    const s = sheet(`<h2>${g.em} ${key === 'hangman' ? 'Choose a mode' : 'Board size'}</h2><p class="muted small" style="margin:4px 0">${key === 'hangman' ? 'How do you want to play?' : 'Pick how big the board should be'}</p><div class="sizes">${SIZES[key].map(([n, l, d]) => `<button data-n="${n}">${l}<small>${d}</small></button>`).join('')}</div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-n]'); if (!b) return; s.close(); cb({ size: +b.dataset.n }); };
+  }
+  async function pickOpponent(key, opts) {
+    const cnt = {}; try { (await PH.rpc('game_opponent_order', { p_group: G })).forEach((x) => (cnt[x.user_id] = x.n)); } catch (_) {}
+    const g = GAMES.find((x) => x.key === key);
+    const s = sheet(`<h2>Challenge a classmate</h2><p class="muted small" style="margin:4px 0 10px">${g.name}${opts && opts.size ? (key === 'hangman' ? (opts.size === 2 ? ' · Two sides' : ' · Classic') : ` · ${opts.size} × ${opts.size}`) : ''} · they have 10 minutes to accept</p><div id="ol">${Object.entries(people).filter(([id]) => id !== ME).sort((a, b) => (cnt[b[0]] || 0) - (cnt[a[0]] || 0) || a[1].name.localeCompare(b[1].name)).map(([id, p]) => `<div class="req">${PH.avatarHtml(p.name, p.avatar, 40)}<b class="grow">${esc(p.name)}${cnt[id] ? `<span class="muted small" style="font-weight:500"> · asked ${cnt[id]}×</span>` : ''}</b><button class="btn small" data-id="${id}">Challenge</button></div>`).join('') || '<p class="muted">No classmates have joined yet.</p>'}</div>`);
+    PH.fillAvatars(s.el);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; guard(async () => { PH.setBusy(b, true, 'Sending…'); const id = await PH.rpc('request_game', { p_group: G, p_game: key, p_opponent: b.dataset.id, p_options: opts || {} }); watching.add(id); s.close(); PH.toast('Request sent! The game opens when they accept.', 'success'); pollSessions(); }); };
+  }
+  async function allRankings() {
+    const r = await PH.rpc('game_rankings', { p_group: G, p_game: null });
+    const s = sheet(`<h2>🏆 Class game rankings</h2><p class="muted small" style="margin:4px 0 8px">Total online wins · all games</p>${r.map((x) => `<div class="req" ${x.user_id === ME ? 'style="background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:12px;padding-left:8px;padding-right:8px"' : ''}><b style="width:34px">${['🥇', '🥈', '🥉'][x.rank - 1] || '#' + x.rank}</b>${PH.avatarHtml(x.user.name, x.user.avatar_path, 38)}<b class="grow">${esc(x.user.name)}${x.user_id === ME ? ' (you)' : ''}</b><span class="muted small">${x.played} played</span><b>${x.wins} W</b></div>`).join('') || '<p class="muted">No games played yet.</p>'}`);
+    PH.fillAvatars(s.el);
+  }
+  // ---- overall ranking chip (top right) + arrow that lists every game
+  const rkChip = $('#rkChip'), rkPanel = $('#rkPanel');
+  const gameLabel = (k) => { const x = GAMES.find((y) => y.key === k); return x ? `${x.em} ${esc(x.name)}` : esc(k); };
+  async function refreshOverview() {
+    let d; try { d = await PH.rpc('games_overview', { p_group: G }); } catch (_) { return; }
+    const o = d && d.overall;
+    $('#rkMain').textContent = o && o.played ? `🏆 #${o.rank} · ${o.wins} win${o.wins === 1 ? '' : 's'}` : '🏆 Rankings';
+    rkPanel.innerHTML = `<div class="muted small" style="padding:2px 4px 6px">Your rank in each game</div>${(d.games || []).map((x) => `<div class="rr" data-k="${esc(x.game)}" style="cursor:pointer"><span>${gameLabel(x.game)}</span><b class="grow" style="text-align:right">#${x.rank}</b><span class="muted small">${x.wins}/${x.played}</span></div>`).join('') || '<p class="muted small" style="padding:4px">Play an online game against a classmate to get ranked.</p>'}`;
+  }
+  $('#rkMain').onclick = () => guard(allRankings);
+  $('#rkArrow').onclick = (e) => { e.stopPropagation(); rkPanel.hidden = !rkPanel.hidden; rkChip.classList.toggle('open', !rkPanel.hidden); };
+  rkPanel.onclick = (e) => { const r = e.target.closest('[data-k]'); if (r) { rkPanel.hidden = true; rkChip.classList.remove('open'); guard(() => rankings(r.dataset.k)); } };
+  document.addEventListener('click', (e) => { if (!rkPanel.hidden && !e.target.closest('#rkPanel, #rkChip')) { rkPanel.hidden = true; rkChip.classList.remove('open'); } });
+  refreshOverview();
+
+  // ---- mute game notifications: whole class or one classmate
+  async function muteSheet() {
+    const m = await PH.rpc('game_get_mutes'), users = new Set(m.users || []);
+    const s = sheet(`<h2>🔔 Game notifications</h2><p class="muted small" style="margin:4px 0 10px">Turn off alerts for game requests. You can still open the Relax Zone and see requests here.</p>
+      <label class="req"><b class="grow">Mute the whole class</b><input type="checkbox" data-u="" ${m.all ? 'checked' : ''} /></label>
+      <p class="muted small" style="margin:12px 0 4px">Or mute only some people</p>
+      ${Object.entries(people).filter(([id]) => id !== ME).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, p]) => `<label class="req">${PH.avatarHtml(p.name, p.avatar, 34)}<b class="grow">${esc(p.name)}</b><input type="checkbox" data-u="${id}" ${users.has(id) ? 'checked' : ''} /></label>`).join('')}`);
+    PH.fillAvatars(s.el);
+    s.el.onchange = (e) => { const c = e.target.closest('input[type=checkbox]'); if (!c) return;
+      PH.rpc('game_set_mute', { p_user: c.dataset.u || null, p_muted: c.checked }).then(() => PH.toast(c.checked ? 'Muted' : 'Unmuted', 'success')).catch((err) => { c.checked = !c.checked; PH.toast(err.message, 'error'); }); };
+  }
+  $('#muteBtn').onclick = () => guard(muteSheet);
+
+  // ---- stats (wins + class rank) + "Add to status" achievements
+  async function myStats() {
+    try { const r = await PH.rpc('game_rankings', { p_group: G, p_game: null }); const map = {}; r.forEach((x) => (map[x.user_id] = x)); return map; } catch (_) { return {}; }
+  }
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  function addToStatus(text, bg) { return guard(async () => { await PH.postStatusText(G, text, bg || 'gold', 24); PH.toast('Added to your status ✓', 'success'); }); }
+  // Top-5 celebration: only when this win moves me INTO the overall top 5 (never after every game)
+  async function top5Check(before) {
+    const after = await myStats(), me = after[ME], b = before && before[ME];
+    refreshOverview();
+    if (!me || me.rank > 5 || (b && b.rank <= 5)) return;
+    const s = sheet(`<div class="top5"><div class="big">🏆🎉</div><h2>${esc(nameOf(ME))} reached Top 5!</h2><p class="muted" style="margin:0 0 14px">You are now #${me.rank} in the class game ranking.</p></div>
+      <div class="stack"><button class="btn" id="t5y">➕ Add to status</button><button class="btn ghost" id="t5n">Not now</button></div>`);
+    confetti(); s.el.querySelector('#t5n').onclick = s.close;
+    s.el.querySelector('#t5y').onclick = (e) => { PH.setBusy(e.currentTarget, true, 'Adding…'); addToStatus('🏆 Reached Top 5 in Guildin Games! — ' + nameOf(ME)).then(() => s.close()); };
+  }
+  async function rankings(key) {
+    const g = GAMES.find((x) => x.key === key), r = await PH.rpc('game_leaderboard', { p_group: G, p_game: key });
+    const s = sheet(`<h2>🏆 ${g.name} rankings</h2><p class="muted small" style="margin:4px 0 8px">Wins in online games against classmates</p>${r.top.map((x) => `<div class="req"><b style="width:30px">${['🥇', '🥈', '🥉'][x.rank - 1] || '#' + x.rank}</b>${PH.avatarHtml(x.user.name, x.user.avatar_path, 38)}<b class="grow">${esc(x.user.name)}</b><span class="muted small">${x.played} played</span><b>${x.wins} W</b></div>`).join('')}
+      ${r.me ? `<div class="card" style="margin-top:12px;text-align:center">Your rank: <b>#${r.me.rank}</b> · ${r.me.wins} wins from ${r.me.played} games</div>` : ''}`);
+    PH.fillAvatars(s.el);
+  }
+
+  // End a game that was started but not finished (works from the lobby and from inside the game)
+  async function endGame(id) {
+    try { await PH.rpc('end_game', { p_session: id }); }
+    catch (_) { try { await PH.rpc('respond_game', { p_session: id, p_accept: false }); } catch (e) { PH.toast(e.message, 'error'); return false; } }
+    PH.toast('Game ended', 'success'); return true;
+  }
+  // ---------- requests & live games (polled) ----------
+  const watching = new Set(); let openSid = null;
+  async function pollSessions() {
+    if (document.hidden) return;
+    const { data } = await db.from('game_sessions').select('id,game_key,host_id,guest_id,status,created_at').eq('group_id', G).in('status', ['waiting', 'active']);
+    const list = data || [], now = Date.now(), box = $('#reqBox');
+    const incoming = list.filter((x) => x.status === 'waiting' && x.guest_id === ME && now - new Date(x.created_at) < 600000);
+    const outgoing = list.filter((x) => x.status === 'waiting' && x.host_id === ME && now - new Date(x.created_at) < 600000);
+    const live = list.filter((x) => x.status === 'active');
+    for (const x of live) if (watching.has(x.id) && openSid !== x.id) { watching.delete(x.id); openOnline(x); break; }
+    const gname = (k) => (GAMES.find((g) => g.key === k) || {}).name || k;
+    box.innerHTML = incoming.length || outgoing.length || live.length ? `<div class="card fade-in"><h3 style="margin-bottom:6px">Game requests</h3>
+      ${incoming.map((x) => `<div class="req"><div class="grow"><b>${esc(nameOf(x.host_id))}</b> wants to play <b>${esc(gname(x.game_key))}</b></div><button class="btn small" data-acc="${x.id}">Accept</button><button class="btn ghost small" data-dec="${x.id}">No</button></div>`).join('')}
+      ${outgoing.map((x) => `<div class="req"><div class="grow muted">Waiting for ${esc(nameOf(x.guest_id))} · ${esc(gname(x.game_key))}</div></div>`).join('')}
+      ${live.map((x) => `<div class="req"><div class="grow"><b>${esc(gname(x.game_key))}</b> ${x.host_id === ME ? 'challenge to' : 'challenge by'} <b>${esc(nameOf(x.host_id === ME ? x.guest_id : x.host_id))}</b></div><button class="btn small" data-res="${x.id}">Open</button><button class="btn ghost small" data-end="${x.id}" aria-label="End game" title="End game">✕</button></div>`).join('')}</div>` : '';
+    box.onclick = (e) => { const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]'), r = e.target.closest('[data-res]'), en = e.target.closest('[data-end]');
+      if (en) { if (confirm('End this game? It will be cancelled for both players.')) endGame(+en.dataset.end).then(pollSessions); return; }
+      if (a) guard(async () => { await PH.rpc('respond_game', { p_session: +a.dataset.acc, p_accept: true }); const row = (await db.from('game_sessions').select('*').eq('id', +a.dataset.acc).single()).data; openOnline(row); });
+      if (d) guard(async () => { await PH.rpc('respond_game', { p_session: +d.dataset.dec, p_accept: false }); pollSessions(); });
+      if (r) openOnline(live.find((x) => x.id === +r.dataset.res)); };
+  }
+
+  // ============================== GAME SCREEN ==============================
+  function openGame(opts) {
+    const key = opts.key, E = ENG[key], gdef = GAMES.find((x) => x.key === key);
+    const g = { key, online: !!opts.sid, sid: opts.sid || null, me: opts.me || 0, ids: opts.ids || [ME, null], st: opts.st || E.init(!opts.sid, opts.opts || {}), gopts: opts.opts || {}, stats: {}, before: {}, ach: [], turn: opts.turn === undefined ? (E.freeStart ? null : 0) : opts.turn, ui: { letter: 'S' }, reported: false, status: 'active', msg: '', fx: false };
+    const names = g.online ? g.ids.map((id) => (id === ME ? 'You' : nameOf(id))) : ['You', 'Computer 🤖'];
+    const ov = document.createElement('div'); ov.className = 'gm'; ov.style.setProperty('--gc', gdef.c); document.body.appendChild(ov); PHAds.bar('game_play', ov); let timer = null, poll = null;
+    const close = () => { clearTimeout(timer); clearTimeout(poll); try { rt && db.removeChannel(rt); } catch (_) {} document.removeEventListener('visibilitychange', onVis); ov.remove(); openSid = null; pollSessions(); };
+    const over = () => !!(g.st && g.st.res);
+    const statusText = () => { const w = g.st.res.w, o = g.ids[1 - g.me], s = g.stats[ME];
+      if (w === 'draw') return `🤝 ${gdef.name}: ${nameOf(ME)} drew with ${nameOf(o)} 🎮`;
+      const win = w === g.me ? ME : o, lose = w === g.me ? o : ME;
+      return `${gdef.em} ${nameOf(win)} beat ${nameOf(lose)} in ${gdef.name}!${s ? ` · Class rank #${(g.stats[win] || {}).rank || s.rank}` : ''}`; };
+    if (g.online) { myStats().then((m) => { g.stats = m; g.before = JSON.parse(JSON.stringify(m)); render(); }); }
+    const canMove = () => !over() && g.status === 'active' && (g.turn === g.me || g.turn == null);
+    const ctx = () => ({ me: g.me, my: canMove(), ui: g.ui, names, online: g.online });
+    const plCard = (i, turn) => { const id = g.ids[i], p = id ? people[id] : null, s = id ? g.stats[id] : null;
+      if (!g.online) return `<div class="pl ${turn ? 'turn' : ''}">${i === g.me ? esc(names[i]) : 'Computer 🤖'}<small>${i === g.me ? 'you' : 'practice'}</small></div>`;
+      return `<div class="pl ${turn ? 'turn' : ''}">${PH.avatarHtml(p ? p.name : '?', p ? p.avatar : null, 36)}${id === ME ? 'You' : esc(nameOf(id))}</div>`; };
+    const render = () => {
+      const res = over() ? g.st.res.w : null;
+      const banner = res == null ? '' : `<div class="banner">${res === 'draw' ? '🤝 It\'s a draw' : res === g.me ? '🎉 You won!' : (g.online ? `😅 ${esc(names[res])} won` : '😅 Computer won')}</div>`;
+      ov.innerHTML = `<div class="in stack"><div class="row between"><button class="bk" id="cl" type="button" aria-label="Back">←</button><b style="font-size:18px">${gdef.em} ${gdef.name}</b><span style="width:38px"></span></div>
+        <div class="players">${plCard(g.me, canMove() && g.turn === g.me)}<span class="muted small">vs</span>${plCard(1 - g.me, !over() && g.turn === 1 - g.me)}</div>
+        ${banner}${!g.online ? '<p class="muted small" style="text-align:center">Practice mode — not counted in rankings</p>' : ''}
+        ${E.view(g.st, ctx())}
+        ${g.msg ? `<p class="muted small" style="text-align:center">${esc(g.msg)}</p>` : ''}
+        
+        ${over() && !g.online ? '<button class="btn" id="again">Play again</button>' : ''}
+        ${g.online && !over() ? '<button class="btn ghost small" id="endg" style="margin:6px auto 0;display:block">✕ End game</button>' : ''}</div>`;
+      PH.fillAvatars(ov);
+      ov.querySelector('#cl').onclick = close;
+      const eg = ov.querySelector('#endg'); if (eg) eg.onclick = async () => { if (confirm('End this game? It will be cancelled for both players.') && await endGame(g.sid)) close(); };
+      const ag = ov.querySelector('#again'); if (ag) ag.onclick = () => { g.st = E.init(true, g.gopts); g.turn = E.freeStart ? null : 0; g.ui = { letter: 'S' }; g.fx = false; render(); };
+      ov.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const r = E.act && E.act(g.ui, b.dataset.act, b.dataset.v, g.st, ctx()); if (r && r.mv) play(r.mv); else render(); }));
+      ov.querySelectorAll('[data-mv]').forEach((b) => (b.onclick = () => play(JSON.parse(b.dataset.mv))));
+      if (res != null && !g.fx) { g.fx = true; if (res === g.me) confetti(); }
+    };
+    const play = (mv) => (g.online ? playOnline(mv) : playLocal(mv));
+    const playLocal = (mv) => { if (!canMove()) return; const r = E.apply(g.st, mv, 0); if (!r) return; g.st = r.st; g.turn = r.next; render(); if (g.turn === 1) timer = setTimeout(cpu, key === 'chess' ? 450 : 750); };
+    const cpu = () => { if (over() || g.turn !== 1) return; const mv = E.ai(g.st, 1, g.gopts && g.gopts.diff); const r = mv && E.apply(g.st, mv, 1); if (!r) return; g.st = r.st; g.turn = r.next; render(); if (g.turn === 1) timer = setTimeout(cpu, 750); };
+    async function playOnline(mv) {
+      if (!canMove()) return; const r = E.apply(g.st, mv, g.me); if (!r) return;
+      g.st = r.st; g.turn = r.next; render();
+      try { await PH.rpc('game_move', { p_session: g.sid, p_state: r.st, p_next_turn: r.next == null ? null : g.ids[r.next] }); ping(); } catch (e) { PH.toast(e.message, 'error'); sync(); return; }
+      if (over()) report();
+    }
+    async function report() {
+      if (g.reported) return; g.reported = true; const w = g.st.res.w;
+      try { const out = await PH.rpc('report_result', { p_session: g.sid, p_winner: w === 'draw' ? null : g.ids[w] }); if (out === 'finished' && w === g.me && !g.achDone) { g.achDone = true; await top5Check(g.before); } g.stats = await myStats(); g.msg = out === 'finished' ? 'Result recorded ✓' : out === 'disputed' ? 'Results did not match — not counted.' : 'Result sent — waiting for your opponent to confirm.'; render(); } catch (e) { g.reported = false; }
+    }
+    let rt = null, rtOk = false; const ping = () => { try { rt && rtOk && rt.send({ type: 'broadcast', event: 'mv', payload: {} }); } catch (_) {} };
+    const onVis = () => { if (!document.hidden) sync(); };
+    async function sync() {
+      if (document.hidden) return; const { data: row } = await db.from('game_sessions').select('id,state,turn_user,status').eq('id', g.sid).single(); if (!row) return;
+      if (row.status === 'declined') { PH.toast('Game cancelled', 'info'); return close(); }
+      const empty = !row.state || !Object.keys(row.state).length;
+      if (empty && row.status === 'active' && g.me === 0 && !g.initing) { g.initing = true; try { await PH.rpc('game_move', { p_session: g.sid, p_state: E.init(false, g.gopts), p_next_turn: E.freeStart ? null : ME }); } catch (_) {} g.initing = false; return; }
+      if (empty) return;
+      const t = row.turn_user ? g.ids.indexOf(row.turn_user) : null; const changed = JSON.stringify(row.state) !== JSON.stringify(g.st) || t !== g.turn || row.status !== g.status;
+      g.st = row.state; g.turn = t; g.status = row.status; if (row.status === 'finished') { g.msg = 'Result recorded ✓'; if (!g.achDone && over() && g.st.res.w === g.me) { g.achDone = true; top5Check(g.before); } }
+      if (changed) render(); if (over() && !g.reported && row.status === 'active') report();
+      if (E.reconcile && !over() && !g.recBusy) { const mv = E.reconcile(g.st, g.ui, g.me); if (mv) { g.recBusy = true; playOnline(mv).finally(() => (g.recBusy = false)); } }
+    }
+    render();
+    if (g.online) {
+      openSid = g.sid; sync();
+      // instant updates: the opponent sends an empty 'ping' on a private-by-name channel, we then fetch the real state through the secure RPC/RLS path
+      try { rt = db.channel('pg-' + g.sid, { config: { broadcast: { self: false } } }); rt.on('broadcast', { event: 'mv' }, () => sync()).subscribe((s) => { rtOk = s === 'SUBSCRIBED'; }); } catch (_) {}
+      // slow safety net only (fast when realtime is down, slower when it is my turn; no polling while the screen is off / tab hidden)
+      const loop = () => { poll = setTimeout(() => { sync(); loop(); }, document.hidden ? 15000 : rtOk ? 9000 : (g.turn === g.me ? 4000 : 2500)); }; loop();
+      document.addEventListener('visibilitychange', onVis);
+    }
+  }
+  function startLocal(key, o) { openGame({ key, opts: o || {}, st: ENG[key].init(true, o || {}), me: 0 }); }
+  function openOnline(row) {
+    if (!row) return; const me = row.host_id === ME ? 0 : 1, ids = [row.host_id, row.guest_id], E = ENG[row.game_key];
+    openGame({ key: row.game_key, sid: row.id, ids, me, opts: row.options || {}, st: row.state && Object.keys(row.state).length ? row.state : E.init(false, row.options || {}), turn: row.turn_user ? ids.indexOf(row.turn_user) : null });
+  }
+
+  // ============================== FLAMES ==============================
+  const FL = { F: ['Friends', '🤝'], L: ['Love', '❤️'], A: ['Attraction', '✨'], M: ['Marriage', '💍'], E: ['Enemy', '😈'], S: ['Siblings', '👫'] };
+  const clean = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
+  function flamesOf(a, b) { a = clean(a); const bb = clean(b).split(''); let rem = 0; for (const ch of a) { const k = bb.indexOf(ch); if (k >= 0) bb.splice(k, 1); else rem++; } rem += bb.length;
+    if (rem === 0) return 'F'; const arr = ['F', 'L', 'A', 'M', 'E', 'S']; let i = 0; while (arr.length > 1) { i = (i + rem - 1) % arr.length; arr.splice(i, 1); } return arr[0]; }
+  function flames() {
+    const mine = (people[ME] || {}).full || A.ctx.profile.full_name || '';
+    const ov = document.createElement('div'); ov.className = 'gm'; ov.style.setProperty('--gc', '#ff7a59'); document.body.appendChild(ov); PHAds.bar('game_play', ov);
+    ov.innerHTML = `<div class="in stack"><div class="row between"><button class="bk" id="cl" type="button" aria-label="Back">←</button><b style="font-size:18px">🔥 FLAMES</b><span style="width:38px"></span></div>
+      <div class="seg" id="fm"><button class="on" data-m="find">Find by meaning</button><button data-m="two">Find by name</button></div>
+      <label class="field"><span>Your name</span><input class="input" id="fa" value="${esc(mine)}" maxlength="40" /></label><div id="fbody" class="stack"></div></div>`;
+    ov.querySelector('#cl').onclick = () => ov.remove();
+    const body = ov.querySelector('#fbody'); let mode = 'find';
+    const draw = () => {
+      if (mode === 'two') { body.innerHTML = `<label class="field"><span>Their name</span><input class="input" id="fb" list="cls" maxlength="40" placeholder="Type or pick a classmate" /><datalist id="cls">${Object.values(people).map((p) => `<option value="${esc(p.full)}">`).join('')}</datalist></label><button class="btn" id="go">Find out 🔥</button><div id="fr"></div>`;
+        body.querySelector('#go').onclick = () => { const a = ov.querySelector('#fa').value, b = body.querySelector('#fb').value; if (clean(a).length < 2 || clean(b).length < 2) return PH.toast('Enter both names', 'error'); const r = flamesOf(a, b);
+          body.querySelector('#fr').innerHTML = `<div class="card fl-res fade-in"><div class="muted small">${esc(a)} + ${esc(b)}</div><div class="big" style="animation:flash .6s ease">${FL[r][1]} ${FL[r][0]}</div></div>`; }; }
+      else { body.innerHTML = `<p class="muted small">Pick a meaning to see which classmates match you.</p><div class="chips">${Object.entries(FL).map(([k, v]) => `<button class="chip" data-k="${k}">${v[1]} ${v[0]}</button>`).join('')}</div><div id="fr" class="stack"></div>`;
+        body.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { body.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); const a = ov.querySelector('#fa').value; if (clean(a).length < 2) return PH.toast('Enter your name', 'error');
+          const m = Object.entries(people).filter(([id]) => id !== ME).filter(([, p]) => flamesOf(a, p.full) === b.dataset.k);
+          body.querySelector('#fr').innerHTML = m.length ? m.map(([, p]) => `<div class="card row fade-in">${PH.avatarHtml(p.name, p.avatar, 38)}<b class="grow">${esc(p.full)}</b><span>${FL[b.dataset.k][1]}</span></div>`).join('') : `<div class="card empty muted">No ${FL[b.dataset.k][0]} matches in your class 😄</div>`; PH.fillAvatars(body); })); }
+    };
+    ov.querySelectorAll('#fm button').forEach((b) => (b.onclick = () => { mode = b.dataset.m; ov.querySelectorAll('#fm button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+        draw();
+  }
+
+  await checkLock(); pollSessions();
+  setInterval(checkLock, 90000); setInterval(pollSessions, 8000);
+  document.addEventListener('visibilitychange', () => { document.documentElement.classList.toggle('ph-hidden', document.hidden); if (!document.hidden) pollSessions(); });
+})();
+</script>
+<script src="notify.js" defer></script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

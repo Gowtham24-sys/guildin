@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Study</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .subj-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .subj { position: relative; overflow: hidden; min-height: 112px; padding: 16px; border-radius: 22px; border: 1px solid var(--line); cursor: pointer; text-align: left; color: var(--text); font: inherit;
+      background: linear-gradient(150deg, color-mix(in srgb, var(--c) 32%, transparent), rgba(255,255,255,.03)); display: flex; flex-direction: column; justify-content: space-between; transition: transform .12s; }
+    .subj:active { transform: scale(.97); }
+    .subj b { font-size: 17px; line-height: 1.2; word-break: break-word; }
+    .subj .em { font-size: 26px; }
+    .subj::after { content: ''; position: absolute; width: 90px; height: 90px; border-radius: 50%; right: -28px; top: -28px; background: var(--c); opacity: .3; filter: blur(10px); }
+    .res { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); cursor: pointer; transition: transform .12s; }
+    .res:active { transform: scale(.98); }
+    .res .ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .fab { position: fixed; right: 18px; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; font-size: 28px; color: #fff; cursor: pointer; z-index: 40; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 14px 30px -8px var(--accent); }
+    .guide { font-size: 13px; line-height: 1.6; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+    .guide ol { padding-left: 18px; }
+    .hw { padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); }
+    .hw img { width: 100%; border-radius: 14px; margin-top: 8px; max-height: 300px; object-fit: cover; cursor: zoom-in; }
+    .hw .tagrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .photo-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .photo-pick img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-study">
+<main class="app">
+  <header style="padding:6px 2px 14px"><h1 id="title">Study</h1><div class="muted small" id="sub">Notes, important questions & homework</div></header>
+  <div class="stack">
+    <div class="seg" id="mainTabs"><button class="on" data-t="notes">📚 Study materials</button><button data-t="hw">📝 Homework</button></div>
+    <div id="view"><div class="skeleton" style="height:200px"></div></div>
+    <div class="ad-slot" data-slot="study_bottom"></div>
+  </div>
+</main>
+<button class="fab hidden" id="fab" type="button" aria-label="Add">＋</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="ads.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  PH.nav('study'); PHAds.mount();
+  const G = A.group.id, ME = A.user.id, esc = PH.esc, db = PH.db, $ = (s) => document.querySelector(s);
+  const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
+  const COLORS = ['#7c6cff', '#14c99a', '#ff7a59', '#3ba9ff', '#ff5fa2', '#ffb547', '#22d39a', '#c16bff'];
+  const EMOJI = ['📘', '🧪', '📐', '💻', '🌍', '📖', '⚙️', '🔬'];
+  let subjects = [], tab = 'notes', openSub = null, kind = 'notes';
+
+  const { data: sb } = await db.from('subjects').select('id,name').eq('group_id', G).order('position');
+  subjects = sb || [];
+  const colorOf = (id) => COLORS[subjects.findIndex((s) => s.id === id) % COLORS.length];
+
+  // ---------------- top-level tabs ----------------
+  document.querySelectorAll('#mainTabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; openSub = null; document.querySelectorAll('#mainTabs button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  function draw() { $('#fab').classList.toggle('hidden', !(tab === 'hw' || (openSub && A.isStaff))); tab === 'hw' ? drawHomework() : openSub ? drawSubject() : drawSubjects(); }
+
+  // ---------------- subjects grid ----------------
+  function drawSubjects() {
+    $('#title').textContent = 'Study'; $('#sub').textContent = 'Pick a subject';
+    $('#view').innerHTML = subjects.length ? `<div class="subj-grid">${subjects.map((s, i) => `<button class="subj fade-in" style="--c:${colorOf(s.id)}" data-id="${s.id}"><span class="em">${PH.subjectIcon(s.name)}</span><b>${esc(s.name)}</b></button>`).join('')}</div>
+      ${A.isStaff ? '' : '<p class="muted small" style="text-align:center;margin-top:14px">Only your admin and CRs can add notes. Everyone can read them.</p>'}` : '<div class="card empty muted">No subjects found.</div>';
+    $('#view').querySelectorAll('.subj').forEach((b) => (b.onclick = () => { openSub = subjects.find((s) => s.id === +b.dataset.id); kind = 'notes'; draw(); }));
+  }
+
+  // ---------------- one subject ----------------
+  async function drawSubject() {
+    $('#title').textContent = openSub.name; $('#sub').textContent = 'Tap a card to open it';
+    $('#view').innerHTML = `<button class="back" id="backS">← All subjects</button>
+      <div class="seg" id="kindTabs" style="margin:6px 0 12px"><button data-k="notes" class="${kind === 'notes' ? 'on' : ''}">Notes</button><button data-k="important_questions" class="${kind === 'important_questions' ? 'on' : ''}">Important questions</button></div>
+      <div id="resList" class="stack"><div class="skeleton"></div></div>`;
+    $('#backS').onclick = () => { openSub = null; draw(); };
+    $('#kindTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { kind = b.dataset.k; drawSubject(); }));
+    const { data, error } = await db.from('study_resources').select('*').eq('group_id', G).eq('subject_id', openSub.id).eq('kind', kind).order('created_at', { ascending: false });
+    if (error) return PH.toast(error.message, 'error');
+    $('#resList').innerHTML = (data || []).length ? data.map((r, i) => `<div class="res fade-in" data-id="${r.id}"><div class="ic">${r.image_path ? '🖼️' : kind === 'notes' ? '📄' : '❓'}</div>
+        <div class="grow"><b>${esc(r.title)}</b><div class="muted small">Added ${esc(new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))}</div></div>
+        ${A.isStaff ? `<button class="link" data-del="${r.id}">Delete</button>` : '<span class="muted">›</span>'}</div>`).join('')
+      : `<div class="card empty muted"><div class="em">${kind === 'notes' ? '📭' : '🤔'}</div>Nothing here yet.${A.isStaff ? ' Tap ＋ to add.' : ' Your CR will add some soon.'}</div>`;
+    const map = Object.fromEntries((data || []).map((r) => [r.id, r]));
+    $('#resList').onclick = (e) => {
+      const d = e.target.closest('[data-del]');
+      if (d) { e.stopPropagation(); if (confirm('Delete this item?')) guard(async () => { const r = await db.from('study_resources').delete().eq('id', d.dataset.del); if (r.error) throw r.error; drawSubject(); }); return; }
+      const c = e.target.closest('.res'); if (c) { const r = map[c.dataset.id]; if (r.image_path) PH.signedUrl('notes', r.image_path).then((u) => u && window.open(u, '_blank', 'noopener')); else window.open(r.url, '_blank', 'noopener'); } // link is never shown on screen
+    };
+  }
+
+  // ---------------- add notes (staff) ----------------
+  function addResource() {
+    const s = PH.sheet(`<h2>Add ${kind === 'notes' ? 'notes' : 'important questions'}</h2><p class="muted small" style="margin:4px 0 12px">${esc(openSub.name)}</p>
+      <div class="guide"><b>How to share from Google Drive</b><ol><li>Upload your file to Google Drive.</li><li>Tap <b>Share</b> → <b>General access</b> → <b>Anyone with the link</b>.</li><li>Set the role to <b>Viewer</b>.</li><li>Tap <b>Copy link</b> and paste it below.</li></ol></div>
+      <div class="stack" style="margin-top:12px"><input class="input" id="rT" maxlength="100" placeholder="Title (e.g. Unit 1 – Basics)" />
+      <input class="input" id="rU" placeholder="Paste the Google Drive link" autocapitalize="off" />
+      <button class="btn" id="rGo">Add link</button>
+      <div class="muted small" style="text-align:center">— or add a photo —</div>
+      <div class="photo-pick"><label class="btn ghost small" for="rPc">📸 Take photo</label><label class="btn ghost small" for="rPf">🖼️ Gallery</label><input id="rPc" type="file" accept="image/*" capture="environment" hidden /><input id="rPf" type="file" accept="image/*" hidden /><img id="rPp" class="hidden" alt="Notes photo"/></div>
+      <button class="btn" id="rPhoto" disabled>Add photo notes</button></div>`);
+    let photo = null;
+    const onPick = async (e) => { const f = e.target.files[0]; if (!f) return; try { photo = await PH.compress(f); const p = s.el.querySelector('#rPp'); p.src = URL.createObjectURL(photo); p.classList.remove('hidden'); s.el.querySelector('#rPhoto').disabled = false; } catch (err) { PH.toast(err.message, 'error'); } };
+    s.el.querySelector('#rPc').onchange = onPick; s.el.querySelector('#rPf').onchange = onPick;
+    s.el.querySelector('#rPhoto').onclick = () => guard(async () => {
+      const title = s.el.querySelector('#rT').value.trim(); if (!title) return PH.toast('Add a title', 'error'); if (!photo) return PH.toast('Pick a photo first', 'error');
+      const path = `${G}/${ME}/${Date.now()}.jpg`; await PH.upload('notes', path, photo, 'image/jpeg');
+      const r = await db.from('study_resources').insert({ group_id: G, subject_id: openSub.id, kind, title, image_path: path });
+      if (r.error) throw r.error; s.close(); PH.toast('Added ✓', 'success'); drawSubject();
+    });
+    s.el.querySelector('#rGo').onclick = () => guard(async () => {
+      const title = s.el.querySelector('#rT').value.trim(), url = s.el.querySelector('#rU').value.trim();
+      if (!title) return PH.toast('Add a title', 'error');
+      if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) return PH.toast('Please paste a Google Drive / Docs link', 'error');
+      const r = await db.from('study_resources').insert({ group_id: G, subject_id: openSub.id, kind, title, url });
+      if (r.error) throw r.error; s.close(); PH.toast('Added ✓', 'success'); drawSubject();
+    });
+  }
+
+  // ---------------- homework ----------------
+  async function drawHomework() {
+    $('#title').textContent = 'Homework'; $('#sub').textContent = 'Posted by your classmates · auto-removed after 1–3 days';
+    $('#view').innerHTML = '<div class="skeleton" style="height:160px"></div>';
+    const { data, error } = await db.from('homework').select('*').eq('group_id', G).order('created_at', { ascending: false });
+    if (error) return PH.toast(error.message, 'error');
+    const by = {}; (data || []).forEach((h) => (by[h.subject_id] = by[h.subject_id] || []).push(h));
+    const order = subjects.filter((s) => by[s.id]);
+    $('#view').innerHTML = order.length ? order.map((s) => `<div class="stack fade-in" style="margin-bottom:16px"><div class="row"><span style="width:10px;height:10px;border-radius:50%;background:${colorOf(s.id)}"></span><h2>${esc(s.name)}</h2></div>
+      ${by[s.id].map((h) => `<div class="hw"><div class="tagrow"><b class="grow">${esc(h.title || 'Homework')}</b><span class="muted small">${esc(new Date(h.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} · ${Math.max(0, Math.ceil((new Date(h.expires_at) - Date.now()) / 86400000))}d left</span></div>
+        ${h.question_text ? `<p class="small" style="margin-top:8px;white-space:pre-wrap"><b>Q.</b> ${esc(h.question_text)}</p>` : ''}${h.question_image ? `<img data-p="${esc(h.question_image)}" alt="Question" />` : ''}
+        ${h.answer_text || h.answer_image ? `<details style="margin-top:10px"><summary class="link">Show answer</summary>${h.answer_text ? `<p class="small" style="margin-top:8px;white-space:pre-wrap">${esc(h.answer_text)}</p>` : ''}${h.answer_image ? `<img data-p="${esc(h.answer_image)}" alt="Answer" />` : ''}</details>` : ''}
+        ${(h.posted_by === ME || A.isStaff) ? `<div style="margin-top:8px"><button class="link" data-del="${h.id}">Delete</button></div>` : ''}</div>`).join('')}</div>`).join('')
+      : '<div class="card empty muted"><div class="em">🎉</div>No homework right now. Tap ＋ to post one.</div>';
+    $('#view').querySelectorAll('img[data-p]').forEach(async (img) => { const u = await PH.signedUrl('homework', img.dataset.p); if (u) { img.src = u; img.onclick = () => window.open(u, '_blank', 'noopener'); } });
+    $('#view').onclick = (e) => { const d = e.target.closest('[data-del]'); if (d && confirm('Delete this homework?')) guard(async () => { const r = await db.from('homework').delete().eq('id', d.dataset.del); if (r.error) throw r.error; drawHomework(); }); };
+  }
+  function addHomework() {
+    const files = { q: null, a: null };
+    const s = PH.sheet(`<h2>Post homework</h2><div class="stack" style="margin-top:12px">
+      <select class="input" id="hS">${subjects.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <input class="input" id="hT" maxlength="120" placeholder="Title (optional)" />
+      <textarea class="input" id="hQ" maxlength="2000" placeholder="Question / assignment (type or paste)"></textarea>
+      <div class="photo-pick"><label class="btn ghost small" for="hQc">📸 Take photo</label><label class="btn ghost small" for="hQf">🖼️ Gallery</label><input id="hQc" type="file" accept="image/*" capture="environment" hidden /><input id="hQf" type="file" accept="image/*" hidden /><img id="hQp" class="hidden" alt="Question photo"/></div>
+      <textarea class="input" id="hA" maxlength="4000" placeholder="Answer (optional)"></textarea>
+      <div class="photo-pick"><label class="btn ghost small" for="hAc">📸 Take photo</label><label class="btn ghost small" for="hAf">🖼️ Gallery</label><input id="hAc" type="file" accept="image/*" capture="environment" hidden /><input id="hAf" type="file" accept="image/*" hidden /><img id="hAp" class="hidden" alt="Answer photo"/></div>
+      <label class="field"><span>Keep it visible for</span><select class="input" id="hK"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days (max)</option></select></label>
+      <button class="btn" id="hGo">Post</button></div>`);
+    const q = (x) => s.el.querySelector(x);
+    const pick = (inp, prev, key) => (q(inp).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { files[key] = await PH.compress(f); q(prev).src = URL.createObjectURL(files[key]); q(prev).classList.remove('hidden'); } catch (err) { PH.toast(err.message, 'error'); } });
+    pick('#hQf', '#hQp', 'q'); pick('#hQc', '#hQp', 'q'); pick('#hAf', '#hAp', 'a'); pick('#hAc', '#hAp', 'a');
+    q('#hGo').onclick = () => guard(async () => {
+      const qt = q('#hQ').value.trim(); if (!qt && !files.q) return PH.toast('Add the question as text or a photo', 'error');
+      PH.setBusy(q('#hGo'), true, 'Posting…');
+      try {
+        const base = `${G}/${ME}/${Date.now()}`;
+        const qi = files.q ? await PH.upload('homework', base + '-q.jpg', files.q, 'image/jpeg') : null;
+        const ai = files.a ? await PH.upload('homework', base + '-a.jpg', files.a, 'image/jpeg') : null;
+        const r = await db.from('homework').insert({ group_id: G, subject_id: +q('#hS').value, title: q('#hT').value.trim() || null, question_text: qt || null, answer_text: q('#hA').value.trim() || null, question_image: qi, answer_image: ai, keep_days: +q('#hK').value });
+        if (r.error) throw r.error; s.close(); PH.toast('Posted ✓', 'success'); drawHomework();
+      } finally { PH.setBusy(q('#hGo'), false); }
+    });
+  }
+
+  $('#fab').onclick = () => (tab === 'hw' ? addHomework() : addResource());
+  draw();
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

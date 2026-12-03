@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Guildin · Delete my account</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0B0B16; color: #f2f2fa; margin: 0; padding: 24px 16px; }
+    main { max-width: 420px; margin: 0 auto; } h1 { font-size: 22px; } p, li { color: #b8b8d0; line-height: 1.55; font-size: 14.5px; }
+    input, button { width: 100%; box-sizing: border-box; padding: 13px 14px; border-radius: 12px; border: 1px solid #333; background: #17172a; color: #fff; font: inherit; margin-top: 10px; }
+    button { background: #ff5470; border: 0; font-weight: 700; cursor: pointer; } button.sec { background: #2b2b44; } .msg { margin-top: 14px; font-weight: 600; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="theme-color" content="#6b21a8" />
+</head>
+<body>
+<main>
+  <h1>Delete my Guildin account</h1>
+  <p>Log in with your Guildin email and password, then confirm. This permanently deletes:</p>
+  <ul><li>your profile, photo and cartoon face</li><li>your attendance, marks and game results</li><li>your chat messages, status posts and uploaded files</li><li>your login</li></ul>
+  <p>It cannot be undone. If you are the admin of a class that still has members, give the admin role to someone else first.</p>
+  <div id="box">
+    <input id="em" type="email" placeholder="Email" autocomplete="username" />
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" />
+    <button class="sec" id="li">Log in</button>
+  </div>
+  <div id="conf" style="display:none">
+    <p>Type <b>DELETE</b> to confirm.</p>
+    <input id="cf" placeholder="DELETE" />
+    <button id="del">Delete my account permanently</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+  const $ = (s) => document.querySelector(s), say = (t, bad) => { $('#msg').textContent = t; $('#msg').style.color = bad ? '#ff8a9b' : '#4ade80'; };
+  const db = supabase.createClient(window.PEERHUB.SUPABASE_URL, window.PEERHUB.SUPABASE_ANON_KEY);
+  $('#li').onclick = async () => { const { error } = await db.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value }); if (error) return say(error.message, true); $('#box').style.display = 'none'; $('#conf').style.display = 'block'; say(''); };
+  $('#del').onclick = async () => { if ($('#cf').value.trim() !== 'DELETE') return say('Please type DELETE', true);
+    const { error } = await db.rpc('delete_my_account'); if (error) return say(error.message, true);
+    await db.auth.signOut(); $('#conf').style.display = 'none'; say('Your account has been deleted.'); };
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>

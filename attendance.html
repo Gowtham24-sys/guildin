@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Attendance</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .head h1 { font-size: 24px; }
+    .datebar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; padding: 10px; }
+    .datebar button.nav { height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 20px; cursor: pointer; }
+    .datebar button.nav:disabled { opacity: .3; cursor: not-allowed; }
+    .datebar .mid { position: relative; text-align: center; cursor: pointer; }
+    .datebar .mid b { display: block; font-size: 18px; }
+    .datebar .mid span { font-size: 12.5px; color: var(--muted); }
+    .datebar input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+    .pill-today { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; margin-left: 6px; vertical-align: 2px; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pchips .chip { border: 1px solid var(--warn); background: transparent; color: var(--text); border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.rrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .rday { padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; } .ritems { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; margin-top: 4px; }
+.spct { font-weight: 800; } .spct.good { color: var(--good); } .spct.blue { color: #3ba9ff; } .spct.warn { color: var(--warn); } .spct.bad { color: var(--bad); }
+.hubbtn { width: 46px; height: 46px; border-radius: 15px; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 18px rgba(0,0,0,.35); flex: none; } .hubbtn:active { transform: scale(.93); } .hubbtn svg { width: 26px; height: 26px; }
+.hubrow { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); cursor: pointer; } .hubrow .nm { flex: 1; font-weight: 700; } .hubrow small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.hsec { display: block; margin: 16px 0 4px; font-weight: 800; font-size: 14px; } .hlog { font-size: 12.5px; padding: 7px 0; border-top: 1px solid var(--line); } .hlog em { font-style: normal; font-weight: 800; color: var(--accent); }
+.ritems .cov { opacity: .55; } .covnote { font-size: 12px; color: var(--muted); margin: 0 0 8px; } .slot .cv { color: #3ba9ff; }
+    .banner { border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); border-radius: 18px; padding: 13px 14px; display: grid; gap: 10px; }
+    .banner p { font-size: 13.5px; }
+
+    .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .slot { position: relative; border-radius: 20px; padding: 13px; display: grid; gap: 10px; align-content: space-between; min-height: 118px;
+      background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid var(--line); overflow: hidden; transition: border-color .25s, box-shadow .25s; }
+    .slot::after { content: ''; position: absolute; width: 90px; height: 90px; right: -30px; top: -30px; border-radius: 50%; background: var(--accent); opacity: .16; filter: blur(8px); transition: background .3s; }
+    .slot.present { border-color: color-mix(in srgb, var(--good) 70%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 30%, transparent) inset; }
+    .slot.present::after { background: var(--good); opacity: .3; }
+    .slot.absent { border-color: color-mix(in srgb, var(--bad) 70%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 30%, transparent) inset; }
+    .slot.absent::after { background: var(--bad); opacity: .3; }
+    .slot.leave { border-style: dashed; opacity: .75; }
+    .slot .sname { font-weight: 800; font-size: 15px; line-height: 1.2; word-break: break-word; position: relative; z-index: 1; }
+    .slot .stime { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .pa { display: flex; gap: 6px; position: relative; z-index: 1; }
+    .pill { flex: 1; font: inherit; font-size: 12px; font-weight: 800; padding: 8px 4px; border-radius: 99px; cursor: pointer; border: 1.5px solid; background: transparent; transition: all .15s; }
+    .pill:active { transform: scale(.94); }
+    .pill.p { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+    .pill.a { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+    .pill.p.on { background: var(--good); color: #052b1f; border-color: var(--good); }
+    .pill.a.on { background: var(--bad); color: #fff; border-color: var(--bad); }
+    .tag-leave { font-size: 11px; font-weight: 800; color: var(--warn); position: relative; z-index: 1; }
+
+    .daychips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+    .daychips button { font: inherit; font-weight: 800; font-size: 13.5px; padding: 13px 6px; border-radius: 16px; cursor: pointer; border: 1.5px solid var(--line); background: var(--card); color: var(--text); transition: all .15s; }
+    .daychips button.p.on { background: var(--good); color: #052b1f; border-color: var(--good); }
+    .daychips button.a.on { background: var(--bad); color: #fff; border-color: var(--bad); }
+    .daychips button.l.on { background: var(--warn); color: #3a2600; border-color: var(--warn); }
+    .daychips button:active { transform: scale(.95); }
+
+    .extras summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .extras summary::-webkit-details-marker { display: none; }
+    .extras .erow { display: grid; grid-template-columns: 1fr 150px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+    .extras .erow:first-of-type { margin-top: 10px; }
+
+    .ringcard { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; text-align: center; }
+    .ringwrap { position: relative; width: 200px; height: 200px; }
+    .ringwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ringwrap .trk { stroke: rgba(255,255,255,.09); }
+    .ringwrap .val { stroke-linecap: round; transition: stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1), stroke .4s; filter: drop-shadow(0 0 8px currentColor); stroke: currentColor; }
+    .ringwrap.blue { color: #3ba9ff; } .subrow .spct.blue { color: #3ba9ff; } .bar i.blue { background: linear-gradient(90deg, #2e6fd8, #3ba9ff); } .ringwrap.good { color: var(--good); } .ringwrap.warn { color: var(--warn); } .ringwrap.bad { color: var(--bad); }
+    .ringtext { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+    .ringtext b { font-size: 40px; line-height: 1; }
+    .ringtext span { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .reqnote { font-size: 13px; color: var(--muted); }
+
+    .subrow { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--card); position: relative; }
+    .subrow .sleft { padding: 13px 14px; display: grid; gap: 9px; align-content: center; }
+    .subrow .spct { font-weight: 800; font-size: 15px; }
+    .subrow .spct.good { color: var(--good); } .subrow .spct.warn { color: var(--warn); } .subrow .spct.bad { color: var(--bad); }
+    .bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 99px; width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+    .bar i.good { background: linear-gradient(90deg, #14c99a, #22d39a); } .bar i.warn { background: linear-gradient(90deg, #ff9f1c, #ffb547); } .bar i.bad { background: linear-gradient(90deg, #ff3d5a, #ff7a59); }
+    .smsg { padding: 13px 14px; font-size: 12.8px; line-height: 1.4; display: grid; gap: 8px; align-content: center; border-left: 1px solid var(--line); background: rgba(255,255,255,.03); }
+    .smsg { --tc: var(--muted); background: color-mix(in srgb, var(--tc) 13%, transparent); border-left: 3px solid var(--tc); }
+    .smsg.t-good { --tc: var(--good); } .smsg.t-blue { --tc: #3ba9ff; } .smsg.t-warn { --tc: var(--warn); } .smsg.t-bad { --tc: var(--bad); }
+    .smsg small { display: block; opacity: .8; font-size: 11.5px; }
+    .sstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; padding-top: 8px; border-top: 1px solid var(--line); }
+    .sstats b { display: block; font-size: 15px; line-height: 1.1; }
+    .sstats span { font-size: 10px; color: var(--muted); }
+
+    .actions { display: flex; gap: 8px; }
+    .rank { display: flex; align-items: center; gap: 14px; }
+    .rank .medal { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, var(--accent), var(--accent2)); flex: none; }
+    .rank b { font-size: 22px; }
+
+    .modal .sheet { max-height: 92dvh; }
+    .choice { display: grid; gap: 4px; text-align: left; padding: 16px; cursor: pointer; border: 1.5px solid var(--line); background: var(--card); border-radius: 20px; color: var(--text); font: inherit; width: 100%; transition: transform .12s, border .2s; }
+    .choice:active { transform: scale(.98); } .choice:hover { border-color: var(--accent); }
+    .choice strong { font-size: 16px; } .choice span { font-size: 12.8px; color: var(--muted); }
+    .brow { display: grid; grid-template-columns: 1fr 96px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+    .brow:first-of-type { border-top: 0; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-attendance">
+<main class="app" id="app">
+  <header class="head row between" style="padding:6px 2px 14px">
+    <div><h1>Attendance</h1><div class="muted small" id="grpName"></div></div>
+    <button class="hubbtn" id="hubBtn" type="button" aria-label="Attendance record" title="Record, percentages & history"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h12l5 5v17a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M21 4v5h5"/><path d="M11 20l3.2-3.2 2.3 2.3 4-4.4"/><circle cx="25.5" cy="25.5" r="5.5" fill="currentColor" stroke="none" opacity=".95"/><path d="M25.5 22.8v5.4M22.8 25.5h5.4" stroke="#1b1033" stroke-width="2"/></svg></button>
+  </header>
+  <div class="muted small" id="targetPill" style="margin:-8px 2px 10px"></div>
+
+  <div class="stack">
+    <!-- date + previous / next -->
+    <div class="card datebar">
+      <button class="nav" id="prevBtn" type="button" aria-label="Previous day">‹</button>
+      <label class="mid"><b id="dateMain">—</b><span id="dateSub"></span><input type="date" id="datePick" /></label>
+      <button class="nav" id="nextBtn" type="button" aria-label="Next day">›</button>
+    </div>
+    <div id="pendingBanner" class="banner hidden"></div>
+
+    <div id="slotsWrap"><div class="skeleton" style="height:240px"></div></div>
+
+    <details class="card extras hidden" id="extras">
+      <summary><span>＋ Extra class / other subjects</span><span class="muted small">tap to open</span></summary>
+      <div id="extraList"></div>
+    </details>
+
+    <div class="daychips hidden" id="dayChips">
+      <button class="p" data-day="present" type="button">Present</button>
+      <button class="a" data-day="absent" type="button">Absent</button>
+      <button class="l" data-day="leave" type="button">College leave</button>
+    </div>
+    <p class="muted small hidden" id="chipNote" style="text-align:center;margin:14px 6px 8px;line-height:1.5">“Present” / “Absent” marks every class of the day. “College leave” is not counted in your percentage.</p>
+
+    <!-- overall -->
+    <div class="card ringcard" id="ringCard">
+      <div class="ringwrap" id="ringWrap">
+        <svg viewBox="0 0 160 160"><circle class="trk" cx="80" cy="80" r="68" fill="none" stroke-width="13"/><circle class="val" id="ringVal" cx="80" cy="80" r="68" fill="none" stroke-width="13" stroke-dasharray="427.26" stroke-dashoffset="427.26"/></svg>
+        <div class="ringtext"><b id="ringNum">0%</b><span>Overall attendance</span></div>
+      </div>
+      <div class="reqnote" id="reqNote"></div>
+    </div>
+
+    <!-- subjects, highest % first -->
+    <div id="subjects" class="stack"></div>
+
+    <div class="ad-slot" data-slot="attendance_bottom"></div>
+    <div style="text-align:center;padding:2px 0 90px"><button id="freshBtn" type="button" style="background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer">🔄 Calculate attendance fresh</button></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="ads.js"></script>
+<script>
+(async () => {
+  const A = await PH.requireAuth(); if (!A) return;
+  PH.nav('attendance'); PHAds.mount();
+  const G = A.group.id, today = PH.todayISO(), START = A.group.college_start_date;
+  const $ = (s) => document.querySelector(s);
+  const esc = PH.esc;
+  $('#grpName').textContent = A.group.name;
+
+  let cur = today, sheet = null, ov = null, pending = [], setup = null, hub = { subjects: [] };
+
+  // ---------- date helpers ----------
+  const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const dayName = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long' });
+  const longDate = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const baseOf = (sid) => (hub.subjects || []).find((x) => x.subject_id === sid && x.pct != null);
+  const covered = (sid, d) => { const b = baseOf(sid); return !!(b && b.as_of && d <= b.as_of); };
+
+  // ---------- "skip until tomorrow" memory ----------
+  const getSkipped = () => { try { const o = JSON.parse(localStorage.getItem('ph_att_skip') || '{}'); return o.day === today ? o.dates || [] : []; } catch (_) { return []; } };
+  const addSkipped = (d) => { const s = getSkipped(); if (!s.includes(d)) s.push(d); localStorage.setItem('ph_att_skip', JSON.stringify({ day: today, dates: s })); };
+  const nextPending = () => pending.find((d) => !getSkipped().includes(d)) || null;
+
+  // ---------- how to start (first time only) ----------
+  function percentRows(subjects, saved) {
+    const m = {}; (saved || []).forEach((x) => (m[x.subject_id] = x.pct));
+    return subjects.map((s) => `<div class="brow"><b>${esc(s.name)}</b><input class="input" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="e.g. 82" data-id="${s.subject_id}" value="${m[s.subject_id] != null ? m[s.subject_id] : ''}" /></div>`).join('');
+  }
+  function readPercents(root) {
+    const inputs = [...root.querySelectorAll('input[data-id]')];
+    const data = inputs.map((i) => ({ subject_id: +i.dataset.id, pct: parseFloat(i.value) }));
+    if (data.some((d) => isNaN(d.pct) || d.pct < 0 || d.pct > 100)) throw new Error('Enter a percentage (0–100) for every subject');
+    return data;
+  }
+  function setupModal(st) {
+    return new Promise((resolve) => {
+      const held = st.subjects.reduce((a, s) => a + s.held, 0), since = PH.fmtDate(st.college_start, { day: 'numeric', month: 'long' });
+      const m = document.createElement('div'); m.className = 'modal'; document.body.appendChild(m);
+      const finish = async (fn, btn) => { try { if (btn) PH.setBusy(btn, true, 'Saving…'); await fn(); m.remove(); resolve(); } catch (e) { PH.toast(e.message, 'error'); if (btn) PH.setBusy(btn, false); } };
+      const choose = () => {
+        m.innerHTML = `<div class="sheet"><div class="handle"></div><h2>How should we start?</h2>
+          <p class="muted small" style="margin:6px 0 14px">College started on ${esc(since)}. About <b>${held}</b> classes have been held since then (Sundays, holidays and college leave removed).</p>
+          <div class="stack">
+            <button class="choice" id="oAll"><strong>✅ I attended every class so far</strong><span>All ${held} past classes are marked present (100%). You can change any day later.</span></button>
+            <button class="choice" id="oNow"><strong>▶️ Start from today</strong><span>Only count attendance from today. Add the earlier days later whenever you want.</span></button>
+            <button class="choice" id="oExact"><strong>🎯 I know my exact percentage</strong><span>Type your percentage for each subject up to a date. Counting continues from the next day.</span></button>
+          </div></div>`;
+        m.querySelector('#oAll').onclick = (e) => finish(() => PH.rpc('setup_attendance', { p_group: G, p_mode: 'all_present' }), e.currentTarget);
+        m.querySelector('#oNow').onclick = (e) => finish(() => PH.rpc('setup_attendance', { p_group: G, p_mode: 'from_now' }), e.currentTarget);
+        m.querySelector('#oExact').onclick = exact;
+      };
+      const exact = () => {
+        m.innerHTML = `<div class="sheet"><div class="handle"></div><button class="back" id="bk">← Back</button><h2>Your exact percentage</h2>
+          <label class="field" style="margin:12px 0"><span>My percentages are correct up to (date)</span><input class="input" type="date" id="asof" min="${st.college_start}" max="${st.yesterday}" value="${st.yesterday}" /></label>
+          <div>${percentRows(st.subjects)}</div><button class="btn" id="sv" style="margin-top:14px">Save & continue</button></div>`;
+        m.querySelector('#bk').onclick = choose;
+        m.querySelector('#sv').onclick = (e) => { let data; try { data = readPercents(m); } catch (err) { return PH.toast(err.message, 'error'); } finish(() => PH.rpc('setup_attendance', { p_group: G, p_mode: 'exact', p_as_of: m.querySelector('#asof').value, p_data: data }), e.currentTarget); };
+      };
+      choose();
+    });
+  }
+  // ---------- the record icon: percentages, history, day by day ----------
+  const shortDate = (d) => PH.fmtDate(d, { day: 'numeric', month: 'short' });
+  async function hubSheet() {
+    const [h, un] = await Promise.all([PH.rpc('attendance_hub', { p_group: G, p_days: 400 }), PH.rpc('unmarked_dates', { p_group: G })]);
+    hub = h;
+    const stIc = { present: '✅', absent: '❌', leave: '🏖️' }, lbl = { all_present: 'Started: attended every class so far', from_now: 'Started: counting from the start day', exact: 'Started: with my exact percentages' };
+    const pc = (p) => (p == null ? '<span class="muted">—</span>' : `<span class="spct ${level(+p)}">${p}%</span>`);
+    const ovMap = {}; (ov ? ov.subjects : []).forEach((x) => (ovMap[x.subject_id] = x));
+    const s = PH.sheet(`<h2>📒 My attendance record</h2>
+      ${h.profile ? `<p class="muted small" style="margin:4px 0 6px">${lbl[h.profile.mode] || ''}</p>` : ''}
+      <b class="hsec">Percentages I added</b>
+      ${h.subjects.map((x) => `<div class="hubrow" data-sub="${x.subject_id}"><span class="nm">${esc(x.name)}<small>${x.pct != null ? 'correct up to ' + esc(shortDate(x.as_of)) + ' · tap to edit' : 'not added · tap to add'}</small></span>${pc(x.pct)}<span>✏️</span></div>`).join('')}
+      <button class="btn small" id="addAll" type="button" style="margin-top:10px;width:100%">＋ Add percentages for all subjects</button>
+      <b class="hsec">Added history</b>
+      ${h.log.length ? h.log.map((l) => `<div class="hlog"><em>${l.kind === 'first' ? 'First added' : 'Updated'}</em> · ${esc(l.subject)} · ${l.pct}% · up to ${esc(shortDate(l.as_of))}<span class="muted"> · on ${esc(shortDate(String(l.at).slice(0, 10)))}</span></div>`).join('') : '<p class="muted small">Nothing added yet.</p>'}
+      ${h.history && h.history.length ? `<b class="hsec">Previous periods</b>${h.history.map((x) => `<details class="hlog"><summary><em>${esc(x.label)}</em>${x.start ? ' · ' + esc(shortDate(x.start)) + ' – ' + esc(shortDate(x.end)) : ''}</summary>${x.items.map((i) => `<div class="rrow"><span class="grow">${esc(i.subject)}</span><span class="muted small">${i.attended}/${i.conducted}</span>${pc(i.pct)}</div>`).join('')}</details>`).join('')}` : ''}
+      <b class="hsec">Day by day</b>
+      <label class="field" style="margin:4px 0 8px"><span>Open any day to mark or correct it</span><input class="input" type="date" id="hubDate" min="${START}" max="${today}" /></label>
+      ${un.length ? `<div class="banner" style="margin:8px 0"><p><b>${un.length}</b> earlier day${un.length > 1 ? 's are' : ' is'} not marked yet (from ${esc(PH.fmtDate(un[0]))}).</p><div class="row"><button class="btn small" id="oneBy" type="button">One by one</button><button class="btn small ghost" id="allPres" type="button">Mark all present</button></div></div>` : ''}
+      ${h.days.length ? h.days.map((d) => `<div class="rday" data-d="${d.date}"><b>${esc(shortDate(d.date))}</b> <span class="muted small">${esc(dayName(d.date))}</span><div class="ritems">${d.items.map((i) => `<span class="${i.covered ? 'cov' : ''}" title="${i.covered ? 'Covered by your percentage' : esc(i.status)}">${i.covered ? '📊' : stIc[i.status] || ''} ${esc(i.subject)}</span>`).join('')}</div></div>`).join('') : '<p class="muted small">No days marked yet.</p>'}
+      <p class="muted small" style="margin-top:8px">📊 = covered by a percentage you added. Tap a day to correct it.</p>`);
+    s.el.onclick = async (e) => {
+      const r = e.target.closest('.hubrow'); if (r) { s.close(); return editSubjectSheet(h.subjects.find((x) => x.subject_id === +r.dataset.sub)); }
+      if (e.target.closest('#addAll')) { s.close(); return addExactSheet(); }
+      if (e.target.closest('#oneBy')) { s.close(); return goTo(un[0]); }
+      if (e.target.closest('#allPres')) {
+        if (!confirm(`Mark ${un.length} earlier day(s) as present?`)) return; const b = e.target.closest('#allPres'); PH.setBusy(b, true, 'Saving…');
+        try { const n = await PH.rpc('fill_unmarked_present', { p_group: G }); s.close(); PH.toast(`${n} classes marked present`, 'success'); await reloadAll(); } catch (err) { PH.toast(err.message, 'error'); PH.setBusy(b, false); } return;
+      }
+      const d = e.target.closest('[data-d]'); if (d) { s.close(); goTo(d.dataset.d); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    };
+    s.el.querySelector('#hubDate').onchange = (e) => { const v = e.target.value; if (v && v >= START && v <= today) { s.close(); goTo(v); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+  }
+  $('#hubBtn').onclick = () => hubSheet().catch((e) => PH.toast(e.message, 'error'));
+
+  // calculate attendance fresh: from today, or from a chosen day (e.g. the day the new classes start)
+  function freshSheet() {
+    const s = PH.sheet(`<h2>🔄 Calculate attendance fresh</h2><p class="muted small" style="margin:4px 0 12px">Use this when a new semester or a new timetable starts. Your current percentages are saved in your record (Previous periods) and counting starts again from the day you choose.</p>
+      <div class="stack"><button class="btn" id="fToday" type="button">Start from today</button>
+      <label class="field"><span>Or the day classes started / will start</span><input class="input" type="date" id="fDate" min="${START}" max="${addDays(today, 60)}" value="${today}" /></label>
+      <button class="btn ghost" id="fPick" type="button">Start from this date</button></div>`);
+    const go = async (d, b) => {
+      if (!d) return PH.toast('Pick a date', 'error');
+      if (!confirm('Calculate your attendance fresh from ' + PH.fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' }) + '?')) return;
+      PH.setBusy(b, true, 'Saving…');
+      try { await PH.rpc('restart_my_attendance', { p_group: G, p_from: d }); s.close(); PH.toast('Counting fresh from ' + PH.fmtDate(d, { day: 'numeric', month: 'short' }) + ' ✓', 'success'); shownPct = 0; await reloadAll(); cur = nextPending() || today; await goTo(cur); }
+      catch (err) { PH.toast(err.message, 'error'); PH.setBusy(b, false); }
+    };
+    s.el.querySelector('#fToday').onclick = (e) => go(today, e.currentTarget);
+    s.el.querySelector('#fPick').onclick = (e) => go(s.el.querySelector('#fDate').value, e.currentTarget);
+  }
+  $('#freshBtn').onclick = freshSheet;
+
+  // edit ONE subject: its percentage and its own date (other subjects keep theirs)
+  function editSubjectSheet(x) {
+    const y = addDays(today, -1);
+    const s = PH.sheet(`<h2>✏️ ${esc(x.name)}</h2><p class="muted small" style="margin:4px 0 10px">Enter the real percentage from your college and the date it is correct up to. Other subjects are not changed.</p>
+      <label class="field"><span>Percentage</span><input class="input" type="number" inputmode="decimal" min="0" max="100" step="0.1" id="pv" placeholder="e.g. 82" value="${x.pct != null ? x.pct : ''}" /></label>
+      <label class="field" style="margin-top:8px"><span>Correct up to (date)</span><input class="input" type="date" id="asof" min="${START}" max="${y}" value="${x.as_of || y}" /></label>
+      <button class="btn" id="sv" type="button" style="margin-top:14px">Save</button>`);
+    s.el.querySelector('#sv').onclick = async (e) => {
+      const pct = parseFloat(s.el.querySelector('#pv').value); if (isNaN(pct) || pct < 0 || pct > 100) return PH.toast('Enter a percentage between 0 and 100', 'error');
+      PH.setBusy(e.currentTarget, true, 'Saving…');
+      try { await PH.rpc('set_subject_percentage', { p_group: G, p_subject: x.subject_id, p_pct: pct, p_as_of: s.el.querySelector('#asof').value }); s.close(); PH.toast('Saved ✓', 'success'); await reloadAll(); hubSheet().catch(() => {}); }
+      catch (err) { PH.toast(err.message, 'error'); PH.setBusy(e.currentTarget, false); }
+    };
+  }
+
+  // add percentages for every subject at once
+  function addExactSheet() {
+    const subs = ov.subjects.map((s) => ({ subject_id: s.subject_id, name: s.name })), have = (hub.subjects || []).filter((b) => b.pct != null).map((b) => ({ subject_id: b.subject_id, pct: b.pct }));
+    const s = PH.sheet(`<h2>🎯 Add my percentages</h2><p class="muted small" style="margin:4px 0 10px">Know your real percentages? Enter one for each subject and the date they are correct up to. Counting continues from the next day.</p>
+      <label class="field"><span>Correct up to (date)</span><input class="input" type="date" id="asof" min="${START}" max="${addDays(today, -1)}" value="${addDays(today, -1)}" /></label>
+      <div style="margin-top:6px">${percentRows(subs, have)}</div><button class="btn" id="sv" style="margin-top:14px">Save</button>`);
+    s.el.querySelector('#sv').onclick = async (e) => {
+      let data; try { data = readPercents(s.el); } catch (err) { return PH.toast(err.message, 'error'); }
+      PH.setBusy(e.currentTarget, true, 'Saving…');
+      try { await PH.rpc('set_exact_percentage', { p_group: G, p_as_of: s.el.querySelector('#asof').value, p_data: data }); s.close(); PH.toast('Saved ✓', 'success'); await reloadAll(); hubSheet().catch(() => {}); }
+      catch (err) { PH.toast(err.message, 'error'); PH.setBusy(e.currentTarget, false); }
+    };
+  }
+
+  // ---------- loaders ----------
+  async function refreshPending() { try { pending = await PH.rpc('pending_dates', { p_group: G }); } catch (_) { pending = []; } }
+  async function loadSheet() {
+    try { sheet = await PH.rpc('day_sheet', { p_group: G, p_date: cur }); renderSheet(); }
+    catch (e) { $('#slotsWrap').innerHTML = `<div class="card empty muted">${esc(e.message)}</div>`; }
+  }
+  async function loadOverview() {
+    try { const old = snapshotRows(); ov = await PH.rpc('attendance_overview', { p_group: G }); renderOverview(old); renderSheet(); }
+    catch (e) { PH.toast(e.message, 'error'); }
+  }
+  async function reloadAll() { setup = await PH.rpc('attendance_setup_state', { p_group: G }); try { hub = await PH.rpc('attendance_hub', { p_group: G, p_days: 0 }); } catch (_) {} await refreshPending(); await Promise.all([loadOverview(), loadSheet()]); }
+
+  // ---------- date bar ----------
+  function renderDate() {
+    $('#dateMain').innerHTML = esc(longDate(cur)) + (cur === today ? '<span class="pill-today">TODAY</span>' : '');
+    $('#dateSub').textContent = dayName(cur);
+    $('#prevBtn').disabled = cur <= START;
+    $('#nextBtn').disabled = cur >= today;
+    const dp = $('#datePick'); dp.min = START; dp.max = today; dp.value = cur;
+    const banner = $('#pendingBanner'), isPendingDay = pending.includes(cur);
+    if (isPendingDay) {
+      banner.classList.remove('hidden');
+      banner.innerHTML = `<p>📌 You haven't marked <b>${esc(PH.fmtDate(cur))}</b>. Mark it now, or skip — it will come back tomorrow.</p>
+        <div class="row"><button class="btn small" id="skipDay" type="button">Skip for today</button><span class="muted small">${pending.length} pending day${pending.length > 1 ? 's' : ''}</span></div>`;
+      $('#skipDay').onclick = () => { addSkipped(cur); goTo(nextPending() || today); };
+    } else if (cur === today && pending.length) {
+      banner.classList.remove('hidden');
+      banner.innerHTML = `<p>📌 You have <b>${pending.length}</b> unmarked day${pending.length > 1 ? 's' : ''}. They stay here until you mark them (skipping only hides them for today).</p>
+        <div class="pchips">${pending.map((d) => `<button class="chip" type="button" data-d="${d}">${esc(PH.fmtDate(d, { day: 'numeric', month: 'short' }))}</button>`).join('')}</div>`;
+      banner.onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) goTo(b.dataset.d); };
+    } else banner.classList.add('hidden');
+  }
+  async function goTo(d) { cur = d; renderDate(); $('#slotsWrap').innerHTML = '<div class="skeleton" style="height:240px"></div>'; await loadSheet(); }
+  $('#prevBtn').onclick = () => goTo(addDays(cur, -1));
+  $('#nextBtn').onclick = () => goTo(addDays(cur, 1));
+  $('#datePick').onchange = (e) => { const v = e.target.value; if (v && v >= START && v <= today) goTo(v); };
+
+  // ---------- class boxes ----------
+  function renderSheet() {
+    renderDate();
+    const wrap = $('#slotsWrap'), chips = $('#dayChips'), note = $('#chipNote'), extras = $('#extras');
+    if (!sheet) return;
+    if (sheet.holiday) {
+      wrap.innerHTML = `<div class="card empty"><div class="em">🎉</div><b>${esc(sheet.holiday)}</b><p class="muted small" style="margin-top:4px">No classes on this day — nothing to mark.</p></div>`;
+      chips.classList.add('hidden'); note.classList.add('hidden'); extras.classList.add('hidden'); return;
+    }
+    if (!sheet.slots.length) {
+      wrap.innerHTML = `<div class="card empty"><div class="em">😌</div><b>No classes on ${esc(dayName(cur))}</b><p class="muted small" style="margin-top:4px">Enjoy your day! If you attended an extra class, add it below.</p></div>`;
+      chips.classList.add('hidden'); note.classList.add('hidden');
+    } else {
+      const anyCov = sheet.slots.some((s) => covered(s.subject_id, cur));
+      wrap.innerHTML = (anyCov ? `<p class="covnote">📊 This day is already covered by percentages you added. Marking a class here sets that class exactly.</p>` : '') + `<div class="slots">${sheet.slots.map((s) => `
+        <div class="slot ${s.status || ''}" data-slot="${s.slot_id}" data-sub="${s.subject_id}">
+          <div><div class="sname">${esc(s.subject)}</div><div class="stime">${esc(s.start)} – ${esc(s.end)}${covered(s.subject_id, cur) ? ' · <span class="cv">📊 in your %</span>' : ''}</div></div>
+          ${s.status === 'leave' ? '<div class="tag-leave">College leave</div>' : `<div class="pa">
+            <button class="pill p ${s.status === 'present' ? 'on' : ''}" data-st="present" type="button">Present</button>
+            <button class="pill a ${s.status === 'absent' ? 'on' : ''}" data-st="absent" type="button">Absent</button></div>`}
+        </div>`).join('')}</div>`;
+      chips.classList.remove('hidden'); note.classList.remove('hidden');
+      const sts = sheet.slots.map((s) => s.status);
+      chips.querySelectorAll('button').forEach((b) => b.classList.toggle('on', sts.length > 0 && sts.every((x) => x === b.dataset.day)));
+    }
+    if (sheet.other_subjects.length) {
+      extras.classList.remove('hidden');
+      const ex = {}; sheet.extras.forEach((e) => (ex[e.subject_id] = e.status));
+      $('#extraList').innerHTML = sheet.other_subjects.map((s) => `
+        <div class="erow" data-sub="${s.subject_id}"><b>${esc(s.name)}</b>
+          <div class="pa"><button class="pill p ${ex[s.subject_id] === 'present' ? 'on' : ''}" data-st="present" type="button">Present</button>
+          <button class="pill a ${ex[s.subject_id] === 'absent' ? 'on' : ''}" data-st="absent" type="button">Absent</button></div></div>`).join('');
+    } else extras.classList.add('hidden');
+  }
+
+  async function mark(subId, slotId, status) {
+    try {
+      await PH.rpc('mark_attendance', { p_group: G, p_date: cur, p_subject_id: subId, p_slot_id: slotId, p_status: status });
+      await Promise.all([loadSheet(), loadOverview()]);
+      await afterMark();
+    } catch (e) { PH.toast(e.message, 'error'); loadSheet(); }
+  }
+  async function afterMark() {
+    if (cur >= today || !pending.includes(cur) || !sheet || !sheet.slots.length) return;
+    if (sheet.slots.every((s) => s.status)) { await refreshPending(); PH.toast('Saved ✓', 'success'); setTimeout(() => goTo(nextPending() || today), 500); }
+  }
+  $('#slotsWrap').addEventListener('click', (e) => { const b = e.target.closest('.pill'); if (!b) return; const card = b.closest('.slot'); mark(+card.dataset.sub, +card.dataset.slot, b.dataset.st); });
+  $('#extraList').addEventListener('click', (e) => { const b = e.target.closest('.pill'); if (!b) return; mark(+b.closest('.erow').dataset.sub, null, b.dataset.st); });
+  $('#dayChips').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    try { await PH.rpc('mark_day', { p_group: G, p_date: cur, p_status: b.dataset.day }); await Promise.all([loadSheet(), loadOverview()]); await afterMark(); }
+    catch (err) { PH.toast(err.message, 'error'); }
+  });
+
+  // ---------- overall ring + subjects ----------
+  const level = (pct) => (pct == null ? 'warn' : pct >= 80 ? 'good' : pct >= 65 ? 'blue' : pct >= 50 ? 'warn' : 'bad');
+  let shownPct = 0;
+  function animateNumber(el, from, to) {
+    const t0 = performance.now(), dur = 1200;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (from + (to - from) * e).toFixed(1).replace(/\.0$/, '') + '%'; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function renderRing() {
+    const pct = ov.overall_pct, req = +ov.required || 75, C = 427.26;
+    $('#ringWrap').className = 'ringwrap ' + level(pct, req);
+    if (pct == null) { $('#ringNum').textContent = '—'; $('#ringVal').style.strokeDashoffset = C; $('#reqNote').textContent = 'Mark your first class to see your attendance.'; return; }
+    requestAnimationFrame(() => ($('#ringVal').style.strokeDashoffset = C * (1 - Math.min(100, pct) / 100)));
+    animateNumber($('#ringNum'), shownPct, +pct); shownPct = +pct;
+    $('#reqNote').innerHTML = `${ov.overall_attended} of ${ov.overall_conducted} classes attended<br/>Required for ${esc(ov.target_label || 'exams')}: <b>${req}%</b>`;
+  }
+  function message(s) {
+    const req = +ov.required, label = esc(ov.target_label || 'exams'), hasTarget = !!ov.target_date;
+    if (s.status === 'no_data') return `No classes recorded yet.`;
+    if (s.status === 'qualified' || s.status === 'safe') return `You are qualified ✅<small>${s.pct}% is above the required ${req}%.</small>`;
+    if (s.status === 'need') {
+      const n = +s.need, m = +s.future_classes;
+      return `Attend at least <b>${n}</b> of the next ${m} class${m > 1 ? 'es' : ''} to qualify for ${label}.<small>Required: ${req}%</small>`;
+    }
+    if (!hasTarget) return `Below ${req}%. Ask your CR to add the next exam date so we can plan your classes.`;
+    return `Cannot reach ${req}% before ${label}, even if you attend all ${s.future_classes} remaining class${s.future_classes === 1 ? '' : 'es'}. Please talk to your faculty.`;
+  }
+  function snapshotRows() { const m = {}; document.querySelectorAll('.subrow').forEach((r) => (m[r.dataset.id] = r.getBoundingClientRect().top)); return m; }
+  function renderOverview(old) {
+    renderRing();
+    const req = +ov.required || 75, hasTarget = !!ov.target_date;
+    $('#targetPill').innerHTML = ov.target_date ? `Next target<br/><b>${esc(ov.target_label)}</b> · ${esc(PH.fmtDate(addDays(ov.target_date, 1), { day: 'numeric', month: 'short' }))}` : '';
+    $('#subjects').innerHTML = ov.subjects.map((s) => {
+      const lv = level(s.pct, req);
+      return `<div class="subrow fade-in" data-id="${s.subject_id}">
+        <div class="sleft">
+          <div class="row between"><b>${esc(s.name)}</b><span class="spct ${lv}">${s.pct == null ? '—' : s.pct + '%'}</span></div>
+          <div class="bar"><i class="${lv}" data-w="${s.pct || 0}"></i></div>
+        </div>
+        <div class="smsg t-${lv}"><div>${message(s)}</div>
+          <div class="sstats"><div><b>${s.conducted}</b><span>Classes held</span></div><div><b>${s.attended}</b><span>You attended</span></div><div><b>${hasTarget ? (s.status === 'qualified' || s.status === 'safe' ? 0 : s.need) : '—'}</b><span>To attend</span></div></div></div></div>`;
+    }).join('') || `<div class="card empty muted">No subjects found.</div>`;
+    requestAnimationFrame(() => document.querySelectorAll('.bar i').forEach((i) => (i.style.width = Math.min(100, i.dataset.w) + '%')));
+    if (old) document.querySelectorAll('.subrow').forEach((r) => {
+      const prev = old[r.dataset.id]; if (prev == null) return;
+      const dy = prev - r.getBoundingClientRect().top; if (!dy) return;
+      r.style.transition = 'none'; r.style.transform = `translateY(${dy}px)`;
+      requestAnimationFrame(() => { r.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1)'; r.style.transform = ''; });
+    });
+  }
+
+  // ---------- start ----------
+  try {
+    setup = await PH.rpc('attendance_setup_state', { p_group: G });
+    if (setup.needed) await setupModal(setup);
+    await reloadAll();
+    cur = nextPending() || today;
+    await goTo(cur);
+  } catch (e) { PH.toast(e.message, 'error'); }
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>
