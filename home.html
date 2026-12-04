@@ -453,6 +453,7 @@
       ov.classList.toggle('rp', !U.mine);
       PH.fillAvatars(ov);
       if (it.kind === 'video') PH.signedUrl('status-media', it.video_path).then((url) => { const v = ov.querySelector('.sv-body video'); if (v && url) { v.src = url; v.play().catch(() => {}); } });
+      { const onPlay = () => { paused = true; }; document.addEventListener('sk-music-play', onPlay, { once: true }); }
       { const sb = ov.querySelector('#svSong'); if (sb) sb.onclick = () => { paused = true; const box = document.createElement('div'); box.className = 'sv-songbox'; box.innerHTML = SK.musicHtml(it) + '<button type="button" class="btn small ghost" id="svSongX" style="margin-top:8px">Close</button>'; sb.replaceWith(box); box.querySelector('#svSongX').onclick = () => { box.remove(); paused = false; }; }; }
       if (it.kind === 'image') PH.signedUrl('status-media', it.image_path).then((url) => { const im = ov.querySelector('.sv-body img'); if (im && url) { im.src = url; im.style.filter = FILT[it.filter] || 'none'; } });
       if (it.audio_path) PH.signedUrl('status-media', it.audio_path).then((url) => { if (url && !closed) { audio = new Audio(url); audio.loop = it.kind !== 'voice'; audio.play().catch(() => {}); } });

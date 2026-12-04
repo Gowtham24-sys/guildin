@@ -73,7 +73,7 @@
       linear-gradient(80deg, transparent 49%, rgba(150,112,68,.7) 50%, transparent 52%) 38% 0 / 18% 80% no-repeat,
       linear-gradient(105deg, transparent 49%, rgba(150,112,68,.7) 50%, transparent 52%) 66% 0 / 20% 100% no-repeat,
       linear-gradient(85deg, transparent 49%, rgba(150,112,68,.6) 50%, transparent 52%) 92% 0 / 12% 65% no-repeat; }
-    .letter .pw { display: grid; grid-template-rows: 1fr; min-height: 0; } .letter.closed .pw { grid-template-rows: 0fr; } .letter.anim .pw { transition: grid-template-rows .8s cubic-bezier(.3,.7,.2,1); }
+    .letter .pw { display: grid; grid-template-rows: 1fr; min-height: 0; } .letter.closed .pw { grid-template-rows: 0fr; } .letter.anim .pw { transition: grid-template-rows var(--lt, .8s) cubic-bezier(.3,.7,.2,1); }
     .letter .paper { min-height: 0; overflow: hidden; position: relative; color: #3a2a12; font-family: Georgia, 'Times New Roman', serif; margin: 0 5px;
       background: radial-gradient(ellipse at 50% 0, rgba(120,80,30,.22), transparent 38%), radial-gradient(ellipse at 50% 100%, rgba(120,80,30,.26), transparent 40%), linear-gradient(90deg, rgba(120,80,30,.16), transparent 14% 86%, rgba(120,80,30,.16)), linear-gradient(180deg, #efe0b4, #e4cd96 60%, #dcc189); }
     .letter .paper::before, .letter .paper::after { content: ''; position: absolute; left: 0; right: 0; height: 15px; pointer-events: none; opacity: .55; background-repeat: no-repeat; background-size: 100% 100%; }
@@ -208,6 +208,42 @@
   clip-path: polygon(0 0, 100% 0, 99.2% 7%, 100% 14%, 98.8% 23%, 100% 31%, 99.4% 42%, 100% 53%, 98.9% 64%, 100% 76%, 99.3% 87%, 100% 100%, 0 100%, .8% 91%, 0 81%, 1.2% 70%, 0 58%, .7% 47%, 0 36%, 1.1% 25%, 0 13%, .6% 5%); }
 .m .letter .paper::before, .m .letter .paper::after { content: none; }
 .m .letter .paper > div { padding: 14px 18px; text-shadow: 0 1px 0 rgba(255,236,200,.35); }
+
+    /* symbols instead of emoji icons */
+    .ib svg, .pb svg, .send svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
+    .pb { display: grid; place-items: center; } .send { display: grid; place-items: center; } .send svg { width: 21px; height: 21px; transform: translateX(1px); }
+    .hrow { display: flex; align-items: center; gap: 8px; } .hrow svg, .doc svg, .q svg, .txt svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+    .doc .ic svg, .doc > span:first-child svg { width: 30px; height: 30px; }
+    .ttl svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
+    .tgrid button span svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .psh .input { width: 100%; margin: 8px 0 0; }
+    /* reply + reactions */
+    .m { touch-action: pan-y; }
+    .m.swp::before { content: ''; position: absolute; left: 4px; top: calc(50% - 15px); width: 30px; height: 30px; border-radius: 50%; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7L4 12l5 5M4 12h9a7 7 0 017 7'/%3E%3C/svg%3E") center / 17px no-repeat; opacity: var(--sw, 0); transform: scale(calc(.6 + var(--sw, 0) * .4)); }
+    .m.flash > .stage { animation: flashbg 1.1s ease; } @keyframes flashbg { 0%, 60% { background: color-mix(in srgb, var(--accent) 30%, transparent); } 100% { background: none; } }
+    .rbar { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; border-left: 4px solid var(--accent2); background: var(--card); border-radius: 12px; padding: 7px 10px; } .rb-t { flex: 1; min-width: 0; display: grid; } .rb-t b { font-size: 12.5px; color: var(--accent2); } .rb-t span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rbar button { border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+    .rq { align-self: stretch; max-width: 100%; border-left: 3px solid var(--accent2); background: rgba(0,0,0,.28); border-radius: 10px 10px 4px 4px; padding: 5px 9px; margin-bottom: 3px; cursor: pointer; display: grid; } .rq b { font-size: 12px; color: var(--accent2); } .rq span { font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+    .rx { display: flex; gap: 4px; margin-top: -5px; position: relative; z-index: 1; } .rx button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 99px; padding: 1px 7px; font: inherit; font-size: 12.5px; cursor: pointer; } .rx button.me { border-color: var(--accent2); background: color-mix(in srgb, var(--accent) 24%, var(--card)); }
+    .rxbar { position: absolute; z-index: 6; top: calc(max(10px, env(safe-area-inset-top)) + 56px); left: 12px; right: 12px; display: flex; justify-content: space-around; align-items: center; background: var(--card-solid, #1b1b36); border: 1px solid var(--line); border-radius: 99px; padding: 6px 8px; box-shadow: 0 12px 28px -10px rgba(0,0,0,.8); }
+    .rxbar button { border: 0; background: none; font-size: 25px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; color: var(--text); display: grid; place-items: center; } .rxbar button.on { background: color-mix(in srgb, var(--accent) 35%, transparent); } .rxbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    /* emoji panel: every emoji moves a little and the tiles shine */
+    .egrid button { position: relative; overflow: hidden; }
+    .egrid button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.3) 50%, transparent 62%); transform: translateX(-130%); animation: tileGlint 3.4s ease-in-out var(--d, 0s) infinite; pointer-events: none; }
+    .egrid button > span { animation-duration: var(--du, 1.6s); animation-delay: var(--d, 0s); }
+    .ea.g0 { animation: g0 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g1 { animation: g1 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g2 { animation: g2 var(--du, 1.4s) ease-in-out infinite alternate; }
+    .ea.g3 { animation: g3 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g4 { animation: g4 calc(var(--du, 1.4s) / 3) ease-in-out infinite alternate; } .ea.g5 { animation: g5 var(--du, 1.4s) ease-in-out infinite alternate; transform-origin: 50% 0; }
+    .ea.g6 { animation: g6 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g7 { animation: g7 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g8 { animation: g8 var(--du, 1.4s) ease-in-out infinite alternate; } .ea.g9 { animation: g9 var(--du, 1.4s) ease-in-out infinite alternate; }
+    @keyframes g0 { to { transform: translateY(-9%) scale(1.05); } } @keyframes g1 { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } } @keyframes g2 { to { transform: scale(1.16); } }
+    @keyframes g3 { to { transform: translateY(-11%); filter: drop-shadow(0 6px 4px rgba(0,0,0,.35)); } } @keyframes g4 { from { transform: translateX(-6%); } to { transform: translateX(6%); } } @keyframes g5 { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+    @keyframes g6 { from { transform: scale(.92) rotate(-4deg); } to { transform: scale(1.12) rotate(4deg); } } @keyframes g7 { from { transform: rotate(-6deg) translateY(2%); } to { transform: rotate(6deg) translateY(-4%); } }
+    @keyframes g8 { from { transform: scale(1.08, .92); } to { transform: scale(.93, 1.08); } } @keyframes g9 { from { transform: rotate(-5deg) scale(.96); } to { transform: rotate(5deg) scale(1.1); } }
+    @keyframes tileGlint { 0%, 55% { transform: translateX(-130%); } 80%, 100% { transform: translateX(130%); } }
+
+    /* emoji panel tiles: fixed size so they never get squashed; shiny dark tiles */
+    .tray .egrid { grid-auto-rows: 46px; gap: 5px; }
+    .tray .egrid button { min-height: 46px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 13px; font-size: 26px; cursor: pointer;
+      background: radial-gradient(circle at 30% 22%, rgba(255,255,255,.18), rgba(255,255,255,.04) 55%, rgba(0,0,0,.3)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.35); }
+    .eo .emo, .eo .emo.u { background: none !important; border: 0 !important; box-shadow: none !important; }
 </style>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon-192.png" />
@@ -219,7 +255,6 @@
   <div class="cs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cq" placeholder="Search chats and classmates" autocomplete="off" /></div>
   <div class="cf" id="cf"><button data-f="all" class="on" type="button">All</button><button data-f="unread" type="button">Unread</button><button data-f="groups" type="button">Groups</button></div>
   <div id="cl"></div>
-  <button class="fab" id="cNew" type="button" aria-label="Make a group">＋</button>
 </div>
 <div class="chat hidden" id="chat">
   <div class="wm" id="wm"></div>
@@ -235,7 +270,7 @@
   <div id="tray" class="tray hidden"></div>
   <div id="foot"></div>
 </div>
-<input type="file" id="pic" accept="image/*,video/*" class="hidden" /><input type="file" id="doc" class="hidden" />
+<input type="file" id="pic" accept="image/*,video/*" class="hidden" /><input type="file" id="cam" accept="image/*" capture="environment" class="hidden" /><input type="file" id="selfie" accept="image/*" capture="user" class="hidden" /><input type="file" id="doc" class="hidden" />
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -248,10 +283,12 @@
   const guard = (fn) => fn().catch((e) => PH.toast(e.message, 'error'));
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
   const bigOn = () => LS.get('ph_bigemo', '1') !== '0';
-  const fxOn = () => LS.get('ph_fx', '1') !== '0';          // letter + rocket send styles
+  const fxOn = () => LS.get('ph_fx_on', '0') === '1';        // letter / rocket style for my messages (default off)
+  const fxKind = () => (LS.get('ph_fx_kind', 'letter') === 'rocket' ? 'rocket' : 'letter');
+  const ltDur = (m) => Math.min(1.8, Math.max(0.45, (((m.body || '').length) + (m.image ? 60 : 0)) / 110));   // bigger message, longer unroll
   // expressive emoji get a little movement (tears, steam, hearts...) in the emoji panel and in the big pop-up
   const EA = { '😂': 'laugh', '🤣': 'laugh', '😆': 'laugh', '😭': 'cry', '😢': 'cry', '🥺': 'cry', '😡': 'angry', '😠': 'angry', '🤬': 'angry', '😤': 'angry', '😍': 'love', '🥰': 'love', '😘': 'love', '😎': 'cool', '😱': 'shock', '😨': 'shock', '😰': 'shock', '🥳': 'party', '🤩': 'party', '🔥': 'fire', '😴': 'sleep' };
-  const animOf = (e) => (EA[e] ? 'ea a-' + EA[e] : '');
+  const animOf = (e, i) => (EA[e] ? 'ea a-' + EA[e] : 'ea g' + ((i != null ? i : (e.codePointAt(0) || 0)) % 10));
   // chat colours + background (stored on this phone)
   const PAL = { default: null, ...Object.fromEntries(Object.entries(PH.STATUS_BG)) };
   const applyLook = () => { const r = document.documentElement.style, me = PAL[LS.get('ph_bubme', 'default')], inn = PAL[LS.get('ph_bubin', 'default')];
@@ -259,6 +296,8 @@
     const bg = LS.get('ph_chatbg', ''), c = document.getElementById('chat');
     c.classList.toggle('bg-custom', !!bg); c.style.backgroundImage = bg ? `linear-gradient(rgba(11,11,22,.42),rgba(11,11,22,.42)), url("${bg}")` : ''; c.style.backgroundSize = bg ? 'cover' : ''; c.style.backgroundPosition = bg ? 'center' : ''; };
   applyLook();
+  { const set = (sel, name, size) => { const e = $(sel); if (!e) return; const b = e.querySelector('.bdg'); e.innerHTML = PH.ICON(name, size || 22); if (b) e.appendChild(b); };
+    set('#memBtn', 'group'); set('#selX', 'x'); set('#selAll', 'checksq'); set('#selCopy', 'copy'); set('#selRep', 'flag'); set('#selDel', 'trash'); }
   const MOODS = { laugh: ['😂', 'Laugh'], cry: ['😢', 'Cry'], angry: ['😡', 'Angry'], love: ['😍', 'Love'], wow: ['😮', 'Wow'], cool: ['😎', 'Cool'], wink: ['😉', 'Wink'] };
 
   // ---------- state ----------
@@ -271,6 +310,7 @@
   await loadFaces();
   let pendFx = '';   // one-time "Fun send" effect
   let pendTool = null;   // one-time message tools: { view, exp, unlock, anon }
+  let replyTo = null;    // message being answered: { id, name, text }
   const fmtLeft = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 1440 ? Math.floor(m / 1440) + 'd ' + Math.floor((m % 1440) / 60) + 'h' : m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min'; };
   const tickHtml = (st) => `<span class="tk s${st}" aria-label="${st === 2 ? 'Read' : st === 1 ? 'Delivered' : 'Sent'}"><svg viewBox="0 0 16 12">${st >= 1 ? '<path d="M1 6.5l3.5 3.5L12 2"/><path d="M6 8.5l1.5 1.5L15 2"/>' : '<path d="M3 6.5l3.5 3.5L14 2"/>'}</svg></span>`;
   const metaHtml = (m) => clock(m.at)
@@ -285,7 +325,8 @@
   let CG = {};
   async function loadGroups() { try { const a = await PH.rpc('cgroup_list', { p_group: String(G) }); CG = {}; (a || []).forEach((g) => (CG[g.id] = g)); } catch (_) { /* groups need the one-time backend setup */ } }
   const gName = (p) => (CG[p.slice(2)] ? CG[p.slice(2)].name : 'Group');
-  const sendRpc = (name, a) => { a = { ...a, ...toolArgs() }; const used = !!pendTool, done = (r) => { if (used) { pendTool = null; renderChips(); } return r; };
+  const sendRpc = (name, a) => { a = { ...a, ...toolArgs() }; const used = !!pendTool, rt = replyTo, pp = peer;
+    const done = (r) => { if (used) pendTool = null; if (rt) { replyTo = null; if (r != null) PH.rpc(isG(pp) ? 'cgroup_set_reply' : 'chat_set_reply', isG(pp) ? { p_gid: pp.slice(2), p_message: r, p_reply: rt.id } : { p_group: G, p_message: r, p_reply: rt.id }).then(() => loadExtras()).catch(() => {}); } if (used || rt) renderChips(); return r; };
     if (!isG(peer)) return PH.rpc(name, a).then(done); const { p_group, p_to, ...rest } = a; return PH.rpc(name === 'chat_send' ? 'cgroup_send' : 'cgroup_send_file', { p_gid: peer.slice(2), ...rest }).then(done); };
   const fetchMsgs = (p, after) => (isG(p) ? PH.rpc('cgroup_fetch', { p_gid: p.slice(2), p_after: after }) : PH.rpc('chat_fetch', { p_group: G, p_peer: p, p_after: after }));
   const backendHint = (e) => (/could not find the function|PGRST202|cgroup_/i.test(String(e.message)) ? 'Groups need the one-time backend setup (run sql/34_guildin.sql in Supabase).' : e.message);
@@ -336,10 +377,10 @@
   const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
   const fmtSize = (n) => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1e3)) + ' KB');
   const fmtDur = (ms) => { const s = Math.round((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const fileIcon = (n) => (/\.pdf$/i.test(n) ? '📕' : /\.(docx?|odt|rtf)$/i.test(n) ? '📘' : /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(n) ? '🎞️' : /\.(xlsx?|csv|ods)$/i.test(n) ? '📗' : /\.(pptx?|odp)$/i.test(n) ? '📙' : /\.(zip|rar|7z)$/i.test(n) ? '🗜️' : '📄');
+  const fileIcon = () => PH.ICON('doc', 30);
   function pollHtml(p) {
     const tot = p.options.reduce((a, o) => a + o.n, 0) || 0;
-    return `<div class="poll ${p.closed ? 'closed' : ''}" data-poll="${p.id}"><div class="q">📊 ${esc(p.question)}</div><div class="hint">${p.closed ? '🔒 Poll closed' : p.multi ? 'Select one or more' : 'Select one — tap again to remove'}</div>
+    return `<div class="poll ${p.closed ? 'closed' : ''}" data-poll="${p.id}"><div class="q">${PH.ICON('poll', 16)} ${esc(p.question)}</div><div class="hint">${p.closed ? 'Poll closed' : p.multi ? 'Select one or more' : 'Select one — tap again to remove'}</div>
       ${p.options.map((o) => `<div class="po ${o.mine ? 'on' : ''}" data-o="${o.id}"><span class="fill" style="width:${tot ? Math.round((o.n / tot) * 100) : 0}%"></span><span class="tick">${o.mine ? '✓' : ''}</span><span class="lb">${esc(o.label)}</span><span class="n">${o.n}</span></div>`).join('')}
       <div class="ft"><span>${p.voters} voted</span><button data-who="1">Who voted</button>${p.creator === ME && !p.closed ? '<button data-close="1">Close poll</button>' : ''}</div></div>`;
   }
@@ -350,8 +391,8 @@
   }
   function inner(m, mine) {
     if (m.locked) return `<div class="locked">${PH.ICON('lock', 22)}<div><b>Locked message</b><small data-u="${esc(m.unlock_at)}">Opens later</small></div></div>`;
-    if (m.removed) return '<div class="txt muted"><i>🚫 Message removed</i></div>';
-    if (m.kind === 'poll') return `<div class="poll" data-poll="${m.poll}"><div class="q">📊 ${esc(m.body || 'Poll')}</div><div class="hint">Loading…</div></div>`;
+    if (m.removed) return `<div class="txt muted"><i>${PH.ICON('ban', 15)} Message removed</i></div>`;
+    if (m.kind === 'poll') return `<div class="poll" data-poll="${m.poll}"><div class="q">${PH.ICON('poll', 16)} ${esc(m.body || 'Poll')}</div><div class="hint">Loading…</div></div>`;
     if (m.kind === 'voice' && m.file) return `<div class="vn" data-vp="${esc(m.file.path)}" data-dur="${m.dur || 0}"><button class="vp" type="button" aria-label="Play">▶</button><div class="vbar"><i></i></div><span class="vt">${fmtDur(m.dur)}</span></div>`;
     if (m.kind === 'doc' && m.file) return `<div class="doc" data-dp="${esc(m.file.path)}" data-dn="${esc(m.file.name || 'file')}"><span class="ic">${fileIcon(m.file.name || '')}</span><div><b>${esc(m.file.name || 'File')}</b><small>${fmtSize(m.file.size)} · tap to open</small></div></div>`;
     let h = '';
@@ -361,9 +402,9 @@
     return h;
   }
   function msgHtml(m, fresh) {
-    const mine = m.sender === ME, who = !mine && (!peer || isG(peer)) ? `<div class="who">${m.anon || !m.sender ? 'Anonymous' : esc(nameOf(m.sender))}</div>` : '', fx = m.removed || !fxOn() ? '' : m.fx;
+    const mine = m.sender === ME, who = !mine && (!peer || isG(peer)) ? `<div class="who">${m.anon || !m.sender ? 'Anonymous' : esc(nameOf(m.sender))}</div>` : '', fx = m.removed ? '' : m.fx;
     let body;
-    if (fx === 'letter') body = `<div class="letter ${fresh ? 'anim closed' : ''}"><div class="roll"></div><div class="pw"><div class="paper"><div>${inner(m, mine)}</div></div></div><div class="roll b"></div></div>`;
+    if (fx === 'letter') body = `<div class="letter ${fresh ? 'anim closed' : ''}" style="--lt:${ltDur(m)}s"><div class="roll"></div><div class="pw"><div class="paper"><div>${inner(m, mine)}</div></div></div><div class="roll b"></div></div>`;
     else if (fx === 'rocket') body = `<div class="rk ${fresh ? 'anim' : ''}"><span class="jet">🚀</span><div class="bub">${inner(m, mine)}</div></div>`;
     else body = `<div class="bub ${emojiOnly(m) ? 'eo' : ''}">${inner(m, mine)}</div>`;
     return `<div class="m ${mine ? 'me' : 'in'}" data-id="${m.id}">${who}<div class="stage">${body}</div><div class="tm">${metaHtml(m)}</div></div>`;
@@ -377,7 +418,7 @@
     msgs.forEach((m) => tmp.insertAdjacentHTML('beforeend', msgHtml(m, !replace)));
     const nodes = [...tmp.children]; nodes.forEach((n) => list.appendChild(n));
     if (msgs.length) remember(peer, msgs[msgs.length - 1]);
-    fillFaces(list); fillPics(list); fillSp(list); loadPolls(); tickLocks();
+    fillFaces(list); fillPics(list); fillSp(list); loadPolls(); tickLocks(); setTimeout(loadExtras, 250);
     nodes.forEach((n) => { const lt = n.querySelector('.letter.closed'); if (lt) setTimeout(() => lt.classList.remove('closed'), 250); });
     if (!replace) { const last = [...msgs].reverse().find((m) => bigOf(m)); if (last) showBig(bigOf(last)); }
     if (near || replace) list.scrollTop = list.scrollHeight;
@@ -402,6 +443,40 @@
     if (mine === peer && view === 'chat') reconcile(msgs);
   }
   setInterval(syncView, 7000); setInterval(() => { if (view === 'chat') tickLocks(); }, 30000);
+
+  // ---------- reply (swipe a message to the right) and reactions (long-press, then pick) ----------
+  const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'], EX = {}; let exBusy = false;
+  function setReply(id) { const m = MSG.get(id); if (!m || m.removed || m.locked) return; replyTo = { id, name: m.sender === ME ? 'You' : (m.anon || !m.sender ? 'Anonymous' : nameOf(m.sender)), text: previewOf(m) || 'Message' }; renderChips(); const tx = $('#tx'); if (tx) tx.focus(); }
+  async function loadExtras() {
+    if (exBusy || view !== 'chat' || document.hidden) return; const ids = [...MSG.keys()].slice(-60); if (!ids.length) return; exBusy = true; const mine = peer;
+    try { const r = isG(mine) ? await PH.rpc('cgroup_extras', { p_gid: mine.slice(2), p_ids: ids }) : await PH.rpc('chat_extras', { p_group: G, p_ids: ids }); if (mine !== peer) return; Object.keys(EX).forEach((k) => delete EX[k]); Object.assign(EX, r || {}); paintExtras(); }
+    catch (_) { /* reply and reactions need the 35 backend update */ } finally { exBusy = false; }
+  }
+  function paintExtras() {
+    $('#list').querySelectorAll('.m[data-id]').forEach((n) => { const x = EX[n.dataset.id], stage = n.querySelector('.stage'); n.querySelectorAll('.rq, .rx').forEach((e) => e.remove()); if (!x || !stage) return;
+      if (x.reply) { const q = document.createElement('div'); q.className = 'rq'; q.dataset.r = x.reply.id; q.innerHTML = `<b>${esc(x.reply.sender === ME ? 'You' : x.reply.sender ? nameOf(x.reply.sender) : 'Anonymous')}</b><span>${esc(previewOf(x.reply) || 'Message')}</span>`; stage.prepend(q); }
+      if (x.reactions && x.reactions.length) { const r = document.createElement('div'); r.className = 'rx'; r.innerHTML = x.reactions.map((c) => `<button type="button" class="${c.mine ? 'me' : ''}" data-e="${esc(c.e)}">${esc(c.e)}${c.n > 1 ? ' ' + c.n : ''}</button>`).join(''); stage.after(r); } });
+  }
+  function react(id, e) { guard(async () => { await PH.rpc(isG(peer) ? 'cgroup_react' : 'chat_react', isG(peer) ? { p_gid: peer.slice(2), p_message: id, p_emoji: e } : { p_group: G, p_message: id, p_emoji: e }); await loadExtras(); }); }
+  function rxBar() {
+    let b = document.getElementById('rxbar'); const one = sel.size === 1 ? [...sel][0] : null, m = one != null ? MSG.get(+one) : null;
+    if (!m || m.removed || m.locked) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'rxbar'; b.className = 'rxbar'; $('#chat').appendChild(b); }
+    const mine = ((EX[one] && EX[one].reactions) || []).find((r) => r.mine);
+    b.innerHTML = QUICK.map((e) => `<button type="button" data-e="${e}" class="${mine && mine.e === e ? 'on' : ''}">${e}</button>`).join('') + `<button type="button" data-rp="1" aria-label="Reply">${PH.ICON('reply', 20)}</button>`;
+    b.onclick = (ev) => { const x = ev.target.closest('button'); if (!x) return; const id = +one; sel.clear(); updSel(); if (x.dataset.rp) setReply(id); else react(id, x.dataset.e); };
+  }
+  (function swipeReply() {
+    const list = $('#list'); let st = null;
+    list.addEventListener('pointerdown', (e) => { if (sel.size || (e.pointerType === 'mouse' && e.button !== 0)) return; const m = e.target.closest('.m[data-id]'); if (!m || e.target.closest('a, button, input, video, audio, .poll, .vn, .rx')) return; st = { m, x: e.clientX, y: e.clientY, dx: 0, on: false, id: +m.dataset.id }; });
+    list.addEventListener('pointermove', (e) => { if (!st) return; const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } if (dx > 14 && dx > Math.abs(dy) * 1.4) { st.on = true; st.m.classList.add('swp'); try { list.setPointerCapture(e.pointerId); } catch (_) {} } else return; }
+      st.dx = Math.max(0, Math.min(dx, 90)); st.m.querySelector('.stage').style.transform = `translateX(${st.dx}px)`; st.m.style.setProperty('--sw', Math.min(1, st.dx / 60)); });
+    const end = () => { if (!st) return; const { m, dx, on, id } = st; st = null; const stg = m.querySelector('.stage'); stg.style.transition = 'transform .18s'; stg.style.transform = ''; setTimeout(() => { stg.style.transition = ''; }, 220); m.classList.remove('swp');
+      if (on && dx >= 56) { if (navigator.vibrate) navigator.vibrate(12); setReply(id); } };
+    list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+  })();
+  setInterval(loadExtras, 9000);
 
   // ---------- chat list (like WhatsApp: everyone and every group, newest first) ----------
   let view = 'list', filt = 'all', pushed = false, ovT = 0;
@@ -463,7 +538,6 @@
   $('#cq').oninput = renderList;
   $('#cf').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filt = b.dataset.f; $('#cf').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderList(); };
   $('#cBack').onclick = () => (location.href = 'home.html');
-  $('#cNew').onclick = () => makeGroupSheet();
   $('#cMenu').onclick = () => { const m = PH.sheet(`<h2>Chats</h2><div class="stack" style="margin-top:12px"><button class="btn ghost" id="m1" type="button">＋ Make a group</button><button class="btn ghost" id="m2" type="button">⚙️ Chat settings</button></div>`);
     m.el.querySelector('#m1').onclick = () => { m.close(); makeGroupSheet(); }; m.el.querySelector('#m2').onclick = () => { m.close(); settingsSheet(); }; };
 
@@ -472,8 +546,8 @@
     if (!auto) trackUse(p);
     showChat();
     peer = p; lastId = 0; $('#list').innerHTML = ''; MSG.clear(); sel.clear(); updSel(); closeTray();
-    $('#ttl').innerHTML = isG(p) ? `👥 <span>${esc(gName(p))}</span>` : p ? `${headFace(p, 30)} <span>${esc(nameOf(p))}</span>` : '👥 Class chat'; fillFaces($('#ttl'));
-    pendTool = null; renderFooter();
+    $('#ttl').innerHTML = isG(p) ? `${PH.ICON('group', 20)} <span>${esc(gName(p))}</span>` : p ? `${headFace(p, 30)} <span>${esc(nameOf(p))}</span>` : `${PH.ICON('group', 20)} Class chat`; $('#memBtn').classList.toggle('hidden', !!p && !isG(p)); fillFaces($('#ttl'));
+    pendTool = null; replyTo = null; renderFooter();
     const msgs = await fetchMsgs(p, 0);
     paint(msgs, true); if (msgs.length) { lastId = msgs[msgs.length - 1].id; markRead(); }
     refreshBadges();
@@ -524,6 +598,7 @@
 
   // ---------- long-press a message to select (like WhatsApp): copy / report / delete ----------
   function updSel() {
+    setTimeout(rxBar, 0);
     document.querySelectorAll('#list .m').forEach((n) => n.classList.toggle('sel', sel.has(+n.dataset.id)));
     $('#selbar').classList.toggle('on', sel.size > 0); $('#selN').textContent = sel.size + ' selected';
     const ms = [...sel].map((id) => MSG.get(id)).filter(Boolean);
@@ -562,58 +637,40 @@
   }
 
   // ---------- emoji data (native unicode): category -> "emoji keyword" ----------
-  const CATS = [
-    ['😀', 'Smileys', '😀 smile|😃 happy|😄 grin|😁 beam|😆 laugh|😅 sweat|😂 joy|🤣 rofl|🙂 slight|😉 wink|😊 blush|😇 angel|🥰 love|😍 heart eyes|😘 kiss|😋 yum|😜 silly|🤪 crazy|🤗 hug|🤔 think|😐 neutral|😴 sleep|😎 cool|🤩 star|🥳 party|😏 smirk|😒 unamused|🙄 eyeroll|😬 grimace|😌 relieved|😔 sad|😢 cry|😭 sob|😤 angry|😡 mad|🤬 swear|😱 scream|😨 fear|😰 anxious|🥺 plead|😳 flushed|🤯 mind blown|😵 dizzy|🤒 sick|🤕 hurt|🥵 hot|🥶 cold|😷 mask'],
-    ['👍', 'Hands', '👍 thumbs up|👎 thumbs down|👏 clap|🙌 raise|🙏 pray thanks|🤝 handshake|💪 strong|✌️ peace|🤞 luck|🤟 love you|👌 ok|👋 wave|🤙 call|☝️ point|👇 down|👉 right|👈 left|✊ fist|👊 punch|🫶 heart hands|🖐️ hand|🤌 pinch|👀 eyes|🧠 brain'],
-    ['❤️', 'Hearts', '❤️ red heart love|🧡 orange|💛 yellow|💚 green|💙 blue|💜 purple|🖤 black|🤍 white|💔 broken|💕 two hearts|💖 sparkle heart|💗 growing|💘 arrow|💝 gift|💯 hundred|🔥 fire|✨ sparkles|⭐ star|🌟 glow|💥 boom|💫 dizzy|🎉 party|🎊 confetti|🎂 cake|🎁 gift'],
-    ['🐶', 'Animals', '🐶 dog|🐱 cat|🐭 mouse|🐰 rabbit|🦊 fox|🐻 bear|🐼 panda|🐨 koala|🐯 tiger|🦁 lion|🐮 cow|🐷 pig|🐸 frog|🐵 monkey|🐔 chicken|🐧 penguin|🐦 bird|🦋 butterfly|🐢 turtle|🐍 snake|🐙 octopus|🐬 dolphin|🐳 whale|🦄 unicorn|🐘 elephant'],
-    ['🍔', 'Food', '🍎 apple|🍌 banana|🍉 watermelon|🍇 grapes|🍓 strawberry|🥭 mango|🍕 pizza|🍔 burger|🍟 fries|🌭 hotdog|🍿 popcorn|🍜 noodles|🍛 curry|🍚 rice|🍪 cookie|🍩 donut|🍫 chocolate|🍦 icecream|☕ coffee|🍵 tea|🥤 drink|🍺 beer|🥪 sandwich|🌮 taco'],
-    ['⚽', 'Activity', '⚽ football|🏀 basketball|🏏 cricket|🎾 tennis|🏸 badminton|🏆 trophy|🥇 gold|🎮 game|🎧 music|🎤 mic|🎬 movie|📚 books|✏️ pencil|💻 laptop|📱 phone|📷 camera|💡 idea|⏰ alarm|📌 pin|🔔 bell|🚀 rocket|✈️ plane|🚗 car|🚌 bus|🏠 home'],
-  ].map(([i, n, s]) => [i, n, s.split('|').map((x) => { const k = x.indexOf(' '); return [x.slice(0, k), x.slice(k + 1)]; })]);
-  const ALLE = CATS.flatMap((c) => c[2]);
-  function emoGrid(cat, q) {
-    const list = q ? ALLE.filter((e) => e[1].includes(q) || e[0] === q) : CATS[cat][2];
-    return list.length ? list.map((e) => `<button type="button" data-e="${e[0]}" title="${esc(e[1])}"><span class="${animOf(e[0])}">${e[0]}</span></button>`).join('') : '<div class="muted small" style="grid-column:1/-1;padding:14px;text-align:center">No match</div>';
-  }
+  const FACES = '😀 smile|😃 happy|😄 grin|😁 beam|😆 laugh|😅 sweat|😂 joy|🤣 rofl|🙂 slight|🙃 upside|😉 wink|😊 blush|😇 angel|🥰 love|😍 heart eyes|🤩 star|😘 kiss|😗 kiss2|☺️ smiling|😚 kiss closed|😙 kiss smile|🥲 happy tear|😋 yum|😛 tongue|😜 silly|🤪 crazy|😝 squint tongue|🤑 money|🤗 hug|🤭 giggle|🫢 oops|🫣 peek|🤫 shh|🤔 think|🫡 salute|🤐 zip|🤨 raised brow|😐 neutral|😑 expressionless|😶 no mouth|🫥 dotted|😏 smirk|😒 unamused|🙄 eyeroll|😬 grimace|🤥 liar|😌 relieved|😔 sad|😪 sleepy|🤤 drool|😴 sleep|😷 mask|🤒 sick|🤕 hurt|🤢 nausea|🤮 vomit|🤧 sneeze|🥵 hot|🥶 cold|🥴 woozy|😵 dizzy|🤯 mind blown|🤠 cowboy|🥳 party|🥸 disguise|😎 cool|🤓 nerd|🧐 monocle|😕 confused|🫤 diagonal mouth|😟 worried|🙁 frown|☹️ sad frown|😮 wow|😯 hushed|😲 astonished|😳 flushed|🥺 plead|🥹 holding tears|😦 frown open|😧 anguish|😨 fear|😰 anxious|😥 relief sad|😢 cry|😭 sob|😱 scream|😖 confounded|😣 persevere|😞 disappointed|😓 downcast|😩 weary|😫 tired|🥱 yawn|😤 steam|😡 mad|😠 angry|🤬 swear|😈 devil|👿 imp|💀 skull|☠️ skull bones|💩 poop|🤡 clown|👹 ogre|👺 goblin|👻 ghost|👽 alien|🤖 robot|😺 cat smile|😸 cat grin|😹 cat joy|😻 cat love|😼 cat smirk|😽 cat kiss|🙀 cat scream|😿 cat cry|😾 cat angry|🙈 see no evil|🙉 hear no evil|🙊 speak no evil|❤️ heart|🧡 orange heart|💛 yellow heart|💚 green heart|💙 blue heart|💜 purple heart|🖤 black heart|🤍 white heart|💔 broken heart|💕 hearts|💞 revolving|💓 beating|💗 growing|💖 sparkle heart|💘 arrow heart|💝 gift heart|🔥 fire|✨ sparkles|💯 hundred|💥 boom|💫 dizzy star|🎉 party popper'.split('|').map((x) => { const k = x.indexOf(' '); return [x.slice(0, k), x.slice(k + 1)]; });
+  const emoGrid = (q) => { const list = q ? FACES.filter((e) => e[1].includes(q) || e[0].includes(q)) : FACES;
+    return list.length ? list.map((e, i) => `<button type="button" data-e="${e[0]}" title="${esc(e[1])}" style="--d:${((i * 137) % 900) / 1000}s;--du:${(1.1 + ((i * 53) % 14) / 10).toFixed(1)}s"><span class="${animOf(e[0], i)}">${e[0]}</span></button>`).join('') : '<div class="muted small" style="grid-column:1/-1;padding:14px;text-align:center">No match</div>'; };
   const closeTray = () => { const t = $('#tray'); t.classList.add('hidden'); t.innerHTML = ''; };
   function openTray() {
-    const t = $('#tray'); let cat = 0, q = '';
-    const draw = () => {
-      t.innerHTML = `<div class="esearch"><input id="eq" type="search" placeholder="Search emoji (e.g. love, fire)" value="${esc(q)}"></div><div class="cats">${CATS.map((c, i) => `<button type="button" data-c="${i}" class="${!q && i === cat ? 'on' : ''}" title="${c[1]}">${c[0]}</button>`).join('')}</div><div class="egrid" id="eg">${emoGrid(cat, q)}</div>`;
-      const eq = $('#eq'); if (eq) eq.oninput = () => { q = eq.value.trim().toLowerCase(); $('#eg').innerHTML = emoGrid(cat, q); t.querySelectorAll('.cats button').forEach((b) => b.classList.toggle('on', !q && +b.dataset.c === cat)); };
-    };
-    t.onclick = (e) => { const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.c != null) { cat = +b.dataset.c; q = ''; draw(); }
-      else if (b.dataset.e) { const tx = $('#tx'); if (tx) { tx.value += b.dataset.e; tx.focus(); tx.oninput && tx.oninput(); } } };
-    t.classList.remove('hidden'); draw();
+    const t = $('#tray'); let q = '';
+    t.innerHTML = `<div class="esearch"><input id="eq" type="search" placeholder="Search emoji (e.g. love, fire)"></div><div class="egrid" id="eg">${emoGrid('')}</div>`;
+    const eq = $('#eq'); eq.oninput = () => { q = eq.value.trim().toLowerCase(); $('#eg').innerHTML = emoGrid(q); };
+    t.onclick = (e) => { const b = e.target.closest('button[data-e]'); if (b) { const tx = $('#tx'); if (tx) { tx.value += b.dataset.e; tx.focus(); tx.oninput && tx.oninput(); } } };
+    t.classList.remove('hidden');
   }
 
   // ---------- composer ----------
   function renderChips() {
     const c = $('#chips'); if (!c) return; const parts = [];
+    if (replyTo) parts.push(`<div class="rbar"><div class="rb-t"><b>${esc(replyTo.name)}</b><span>${esc(replyTo.text)}</span></div><button type="button" data-x="reply" aria-label="Cancel reply">${PH.ICON('x', 18)}</button></div>`);
     if (pendFx) parts.push(`<span class="chip">${pendFx === 'letter' ? 'Letter' : 'Rocket'} for next message <button type="button" data-x="fx" aria-label="Remove">✕</button></span>`);
     if (pendTool) { const t = [], u = { 5: '5 sec', 10: '10 sec', 60: '1 min', 3600: '1 hour', 86400: '1 day', 604800: '7 days' };
       if (pendTool.view) t.push('vanishes ' + (u[pendTool.view] || pendTool.view + ' sec') + ' after read'); if (pendTool.exp) t.push('deleted after ' + (u[pendTool.exp] || pendTool.exp + ' sec'));
       if (pendTool.unlock) t.push('opens ' + new Date(pendTool.unlock).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })); if (pendTool.anon) t.push('profile hidden');
       if (t.length) parts.push(`<span class="chip">${esc(t.join(' · '))} <button type="button" data-x="tool" aria-label="Remove">✕</button></span>`); }
     c.innerHTML = parts.join('');
-    c.onclick = (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'fx') pendFx = ''; else pendTool = null; renderChips(); };
+    c.onclick = (e) => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'fx') pendFx = ''; else if (x.dataset.x === 'reply') replyTo = null; else pendTool = null; renderChips(); };
   }
   function renderFooter() {
     const f = $('#foot');
     if (peer && isBlocked(peer)) { f.innerHTML = `<div class="blocked">You blocked ${esc(nameOf(peer))}. <button class="link" id="unb">Unblock</button></div>`; $('#unb').onclick = () => guard(async () => { await setPeer(peer, null, false); renderFooter(); }); return; }
     f.innerHTML = `<div id="chips" class="chips"></div><div class="comp">
-      <div class="pill"><button class="pb" id="emBtn" type="button" aria-label="Emoji and stickers">😊</button><textarea id="tx" rows="1" maxlength="1000" placeholder="Message"></textarea><button class="pb" id="toolBtn" type="button" aria-label="Attach">📎</button></div>
-      <button class="send" id="go" type="button" aria-label="Send">➤</button></div>`;
+      <div class="pill"><button class="pb" id="emBtn" type="button" aria-label="Emoji">${PH.ICON('smile', 24)}</button><textarea id="tx" rows="1" maxlength="1000" placeholder="Message"></textarea><button class="pb" id="toolBtn" type="button" aria-label="Attach">${PH.ICON('clip', 23)}</button><button class="pb" id="camBtn" type="button" aria-label="Camera">${PH.ICON('camera', 23)}</button></div>
+      <button class="send" id="go" type="button" aria-label="Send">${PH.ICON('send', 22)}</button></div>`;
     const tx = $('#tx'); tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
     tx.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
     $('#go').onclick = () => send(); $('#emBtn').onclick = () => { const t = $('#tray'); if (t.classList.contains('hidden')) openTray(); else closeTray(); };
-    $('#toolBtn').onclick = toolsSheet;
-    // long-press the send button for the letter / rocket send styles (only when switched on in settings)
-    { const go = $('#go'); let t = null; const stop = () => { clearTimeout(t); t = null; };
-      go.addEventListener('pointerdown', () => { if (!fxOn()) return; stop(); t = setTimeout(() => { t = null; go.dataset.lp = '1'; funSheet(); }, 550); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, stop));
-      go.addEventListener('click', (e) => { if (go.dataset.lp) { delete go.dataset.lp; e.stopImmediatePropagation(); e.preventDefault(); } }, true); }
+    $('#toolBtn').onclick = toolsSheet; $('#camBtn').onclick = cameraSheet;
     setupPhrases();
     renderChips();
   }
@@ -641,7 +698,7 @@
   }
   async function send(o) {
     o = o || {}; const tx = $('#tx'), body = o.body != null ? o.body : (tx ? tx.value.trim() : '');
-    const emo = o.emo !== undefined ? o.emo : null, image = o.image || null, fx = o.fx !== undefined ? o.fx : (pendFx || null);
+    const emo = o.emo !== undefined ? o.emo : null, image = o.image || null, fx = o.fx !== undefined ? o.fx : (pendFx || (fxOn() && body && !image && !emo ? fxKind() : null));
     if (!body && !emo && !image) return;
     if (tx && o.body == null) { tx.value = ''; tx.style.height = 'auto'; }
     if (o.fx === undefined && pendFx) { pendFx = ''; renderChips(); }
@@ -655,20 +712,24 @@
     guard(async () => { const gif = f.type === 'image/gif'; if (gif && f.size > 3e6) throw new Error('GIF is too big (max 3 MB)');
       const blob = gif ? f : await PH.compress(f, 1280, .8), path = `${G}/${ME}/${Date.now()}.${gif ? 'gif' : 'jpg'}`;
       await PH.upload('chat-media', path, blob, gif ? 'image/gif' : 'image/jpeg'); await send({ image: path, emo: null }); }); };
-  $('#pic').onchange = sendPhoto;
+  $('#pic').onchange = $('#cam').onchange = $('#selfie').onchange = sendPhoto;
   function sendVideo(f) {
     if (f.size > 25e6) return PH.toast('Video is too big (max 25 MB)', 'error');
     guard(async () => { const safe = f.name.replace(/[^\w.\-]+/g, '_').slice(-60), path = `${G}/${ME}/${Date.now()}-${safe}`;
       PH.toast('Sending video…', 'info'); await PH.upload('chat-files', path, f, f.type || 'video/mp4');
       await sendRpc('chat_send_file', { p_group: G, p_to: peer, p_kind: 'doc', p_path: path, p_name: f.name.slice(0, 120), p_size: f.size, p_mime: f.type || 'video/mp4', p_dur: null }); await poll(); ping(); });
   }
+  function cameraSheet() {
+    const s = PH.sheet(`<h2 class="hrow">${PH.ICON('camera', 22)} Camera</h2><div class="tgrid"><button data-a="selfie"><span>${PH.ICON('user', 28)}</span>Selfie</button><button data-a="photo"><span>${PH.ICON('camera', 28)}</span>Photo</button><button data-a="gal"><span>${PH.ICON('gallery', 28)}</span>Gallery</button></div>`);
+    s.el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; s.close(); $({ selfie: '#selfie', photo: '#cam', gal: '#pic' }[b.dataset.a]).click(); };
+  }
   function toolsSheet() {
-    const s = PH.sheet(`<h2>＋ Share</h2><div class="tgrid"><button data-a="doc"><span>${PH.ICON('doc', 28)}</span>Document</button><button data-a="pic"><span>${PH.ICON('gallery', 28)}</span>Gallery</button>${isG(peer) ? '' : `<button data-a="poll"><span>${PH.ICON('poll', 28)}</span>Poll</button>`}<button data-a="voice"><span>${PH.ICON('mic', 28)}</span>Voice note</button><button data-a="timer"><span>${PH.ICON('clock', 28)}</span>Timers</button>${!peer || isG(peer) ? `<button data-a="hide"><span>${PH.ICON('user', 28)}</span>Hide profile</button><button data-a="men"><span>${PH.ICON('at', 28)}</span>Mention</button>` : ''}</div>`);
+    const s = PH.sheet(`<h2 class="hrow">${PH.ICON('plus', 22)} Share</h2><div class="tgrid"><button data-a="doc"><span>${PH.ICON('doc', 28)}</span>Document</button><button data-a="pic"><span>${PH.ICON('gallery', 28)}</span>Gallery</button>${isG(peer) ? '' : `<button data-a="poll"><span>${PH.ICON('poll', 28)}</span>Poll</button>`}<button data-a="voice"><span>${PH.ICON('mic', 28)}</span>Voice note</button><button data-a="timer"><span>${PH.ICON('clock', 28)}</span>Timers</button><button data-a="hide"><span>${PH.ICON('user', 28)}</span>Hide profile</button>${!peer || isG(peer) ? `<button data-a="men"><span>${PH.ICON('at', 28)}</span>Mention</button>` : ''}</div>`);
     s.el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; s.close(); const a = b.dataset.a;
       if (a === 'doc' || a === 'pic') $('#' + a).click(); else if (a === 'poll') pollSheet(); else if (a === 'voice') voiceStart(); else if (a === 'timer') timerSheet(); else if (a === 'hide') hideProfile(); else if (a === 'men') mentionSheet(); };
   }
   // ---------- message tools: timers, hide profile, mention ----------
-  function hideProfile() { pendTool = { ...(pendTool || {}), anon: !(pendTool && pendTool.anon) }; if (!pendTool.view && !pendTool.exp && !pendTool.unlock && !pendTool.anon) pendTool = null; renderChips(); PH.toast(pendTool && pendTool.anon ? 'Your next message will hide your profile' : 'Your profile will show again', 'info'); }
+  function hideProfile() { if (peer && !isG(peer)) return PH.toast('In a one-to-one chat they already know it is you. Use Hide profile in the class chat or in a group.', 'info'); pendTool = { ...(pendTool || {}), anon: !(pendTool && pendTool.anon) }; if (!pendTool.view && !pendTool.exp && !pendTool.unlock && !pendTool.anon) pendTool = null; renderChips(); PH.toast(pendTool && pendTool.anon ? 'Your next message will hide your profile' : 'Your profile will show again', 'info'); }
   function timerSheet() {
     const cur = pendTool || {}, grp = isG(peer);
     const opts = (key, list) => `<div class="opt" data-k="${key}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${(cur[key] || 0) === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -758,9 +819,13 @@
 
   // ---------- polls ----------
   function pollSheet() {
-    const s = PH.sheet(`<h2>📊 New poll</h2><input id="pq" maxlength="200" placeholder="Ask a question" style="width:100%;margin:8px 0"><div id="po"></div><button class="btn ghost small" id="pa" type="button">＋ Add option</button>
-      <label class="row2" style="gap:10px;margin-top:6px"><input type="checkbox" id="pm" style="width:20px;height:20px"><span>Allow more than one answer</span></label><button class="btn" id="ps" type="button" style="margin-top:8px">Send poll</button>`);
-    const box = s.el.querySelector('#po'), add = () => { if (box.children.length >= 6) return; const i = document.createElement('input'); i.maxLength = 100; i.placeholder = 'Option ' + (box.children.length + 1); i.style.cssText = 'width:100%;margin-bottom:6px'; box.appendChild(i); };
+    const s = PH.sheet(`<div class="psh"><h2 class="hrow">${PH.ICON('poll', 22)} New poll</h2>
+      <input class="input" id="pq" maxlength="200" placeholder="Ask a question" autocomplete="off" />
+      <div id="po"></div>
+      <button class="btn ghost small" id="pa" type="button">${PH.ICON('plus', 16)} Add option</button>
+      <div class="row2" style="margin-top:12px"><span class="grow">Allow more than one answer</span><input type="checkbox" class="sw" id="pm"></div>
+      <button class="btn" id="ps" type="button" style="margin-top:14px">Send poll</button></div>`);
+    const box = s.el.querySelector('#po'), add = () => { if (box.children.length >= 6) return; const i = document.createElement('input'); i.className = 'input'; i.maxLength = 100; i.placeholder = 'Option ' + (box.children.length + 1); box.appendChild(i); };
     add(); add(); s.el.querySelector('#pa').onclick = add;
     s.el.querySelector('#ps').onclick = () => guard(async () => { const q = s.el.querySelector('#pq').value.trim(), opts = [...box.children].map((i) => i.value.trim()).filter(Boolean);
       if (!q) throw new Error('Write the question'); if (opts.length < 2) throw new Error('Add at least 2 options');
@@ -768,6 +833,8 @@
   }
   $('#list').addEventListener('click', (e) => {
     if (sel.size) return;
+    const rq = e.target.closest('.rq'); if (rq) { const t = $('#list').querySelector(`.m[data-id="${rq.dataset.r}"]`); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); } return; }
+    const rxb = e.target.closest('.rx button'); if (rxb) { const mm = rxb.closest('.m'); return void react(+mm.dataset.id, rxb.dataset.e); }
     const vn = e.target.closest('.vn'); if (vn) return void playVn(vn);
     const dc = e.target.closest('.doc'); if (dc) return void openFile(dc);
     const pl = e.target.closest('.poll[data-poll]'); if (!pl) return; const pid = +pl.dataset.poll, p = POLLS.get(pid); if (!p) return;
@@ -778,6 +845,7 @@
 
   // ---------- members / dm ----------
   $('#memBtn').onclick = () => {
+    if (isG(peer)) return groupMenu();
     const list = Object.entries(people).filter(([id]) => id !== ME).sort((a, b) => (unread.dm[b[0]] || 0) - (unread.dm[a[0]] || 0) || a[1].name.localeCompare(b[1].name));
     const rl = { admin: 'Admin', cr1: 'CR', cr2: 'CR' };
     const gl = Object.values(CG);
@@ -838,7 +906,7 @@
     const swatch = (key) => key === 'default' ? 'linear-gradient(135deg,color-mix(in srgb,var(--accent) 55%,#000),color-mix(in srgb,var(--accent2) 45%,#000))' : PAL[key];
     const pal = (which) => `<div class="pal" id="pal-${which}">${Object.keys(PAL).map((k) => `<button type="button" data-k="${k}" data-w="${which}" class="${LS.get('ph_' + which, 'default') === k ? 'on' : ''}" style="background:${swatch(k)}" aria-label="${k}"></button>`).join('')}</div>`;
     const colRow = (which, label) => `<div class="colrow" data-open="${which}"><span class="sw0" id="cur-${which}" style="background:${swatch(LS.get('ph_' + which, 'default'))}"></span><span class="grow">${label}</span><span class="muted small">Change</span></div>${pal(which)}`;
-    const s = PH.sheet(`<h2>⚙️ Chat settings</h2>
+    const s = PH.sheet(`<h2 class="hrow">${PH.ICON('gear', 22)} Chat settings</h2>
       <details class="sg" open><summary>Look</summary>
         ${colRow('bubme', 'My message colour')}${colRow('bubin', 'Other people’s message colour')}
         <div class="row2"><span class="grow">Chat background<br><span class="muted small" id="bgst">${LS.get('ph_chatbg', '') ? 'Your photo' : 'Guildin logo (default)'}</span></span><button class="btn small ghost" id="bgpick" type="button">Change</button>${LS.get('ph_chatbg', '') ? '<button class="btn small ghost" id="bgx" type="button">Default</button>' : ''}</div>
@@ -851,7 +919,8 @@
       </details>
       <details class="sg"><summary>Emoji and effects</summary>
         <div class="row2"><span class="grow">Big emoji animation<br><span class="muted small">A large emoji pops in the middle of the screen, then fades. Only on this phone.</span></span><input type="checkbox" class="sw" id="be" ${bigOn() ? 'checked' : ''}></div>
-        <div class="row2"><span class="grow">Letter and rocket send styles<br><span class="muted small">Press and hold the send button to use them.</span></span><input type="checkbox" class="sw" id="fxs" ${fxOn() ? 'checked' : ''}></div>
+        <div class="row2"><span class="grow">Letter or rocket style<br><span class="muted small">Send your messages as an old letter or a flying rocket. Off by default.</span></span><input type="checkbox" class="sw" id="fxs" ${fxOn() ? 'checked' : ''}></div>
+        <div class="opt ${fxOn() ? '' : 'hidden'}" id="fxo"><button type="button" data-k="letter" class="${fxKind() === 'letter' ? 'on' : ''}">Letter</button><button type="button" data-k="rocket" class="${fxKind() === 'rocket' ? 'on' : ''}">Rocket</button></div>
       </details>
       <details class="sg"><summary>Notifications</summary>
         <div class="row2"><span class="grow">Mute the whole class chat</span><input type="checkbox" class="sw" id="mg" ${S.mute_group ? 'checked' : ''}></div>
@@ -866,7 +935,8 @@
     s.el.querySelectorAll('[data-gopen]').forEach((r) => (r.onclick = () => { s.close(); guard(() => openChat(r.dataset.gopen)); }));
     s.el.querySelector('#fav').onchange = (e) => LS.set('ph_chat_fav_on', e.target.checked ? '1' : '0');
     s.el.querySelector('#be').onchange = (e) => LS.set('ph_bigemo', e.target.checked ? '1' : '0');
-    s.el.querySelector('#fxs').onchange = (e) => { LS.set('ph_fx', e.target.checked ? '1' : '0'); if (!e.target.checked) { pendFx = ''; renderChips(); } };
+    s.el.querySelector('#fxs').onchange = (e) => { LS.set('ph_fx_on', e.target.checked ? '1' : '0'); s.el.querySelector('#fxo').classList.toggle('hidden', !e.target.checked); };
+    s.el.querySelector('#fxo').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; LS.set('ph_fx_kind', b.dataset.k); s.el.querySelectorAll('#fxo button').forEach((x) => x.classList.toggle('on', x === b)); };
     s.el.querySelector('#mg').onchange = (e) => guard(() => save({ mute_group: e.target.checked }));
     s.el.querySelector('#pp').onclick = () => policySheet(false);
     const rp = s.el.querySelector('#rps'); if (rp) rp.onclick = () => { s.close(); guard(reportsSheet); };

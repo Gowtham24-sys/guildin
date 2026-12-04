@@ -49,7 +49,7 @@
   PH.bootShow = (msg) => {
     let b = document.getElementById('phBoot');
     if (!b) { b = document.createElement('div'); b.id = 'phBoot'; b.className = 'ph-boot';
-      b.innerHTML = '<div class="bt"><div class="lg"><i></i><img src="logo.png" alt="Guildin"></div><b>Guildin</b><div class="dots"><s></s><s></s><s></s></div><p id="phBootMsg">Please wait…</p></div>';
+      b.innerHTML = '<div class="bt"><svg class="bootlogo" viewBox="0 0 1024 1024" width="150" height="150" aria-hidden="true"><image href="logo-nodot.png" x="0" y="0" width="1024" height="1024"/><g><image href="logo-dot.png" x="-87" y="-87" width="174" height="174"/><animateMotion dur="2.6s" repeatCount="indefinite" path="M517 796 C498 789 435 788 401 757 C367 726 336 659 312 612 C288 565 250 521 256 475 C262 429 310 376 345 338 C380 300 428 266 466 249 C504 232 531 231 571 233 C611 235 685 258 708 263" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/></g></svg><p id="phBootMsg">Please wait…</p></div>';
       document.body.appendChild(b); }
     b.classList.remove('out'); const m = b.querySelector('#phBootMsg'); if (m) m.textContent = msg || 'Please wait…';
   };
@@ -69,6 +69,7 @@
     try { ctx = await PH.context(); }
     catch (e) { if (!navigator.onLine) { PH.waitForNet(); return null; } PH.toast(e.message, 'error'); return null; }
     if (!ctx.group) { location.replace('register.html'); return null; }
+    setTimeout(() => PH.checkCodePending && PH.checkCodePending(), 400);
     return { session, ctx, user: session.user, group: ctx.group, role: ctx.role,
              isStaff: ['admin', 'cr1', 'cr2'].includes(ctx.role), isAdmin: ctx.role === 'admin' };
   };
@@ -226,7 +227,7 @@
     text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     layout: '<rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-4 8"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', checksq: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', clip: '<path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.5-7.5"/>', smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.4 2 2 3.5 2s2.6-.6 3.5-2M9 9.5h.01M15 9.5h.01"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', group: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.2 4.5 2 4.5 4.9"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>', reply: '<path d="M9 7L4 12l5 5M4 12h9a7 7 0 017 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', send: '<path d="M3 11.5L21 3l-6 18-3.5-7.5z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-4 8"/>',
     gallery: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>', doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>'
   };
   PH.ICON = (name, size) => `<svg viewBox="0 0 24 24" width="${size || 24}" height="${size || 24}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -296,6 +297,30 @@
     if (!['chat.html', 'games.html', 'attendance.html', 'study.html', 'tests.html'].includes(page)) return;
     try { const u = JSON.parse(localStorage.getItem('ph_usage') || '{}'); u[page] = (u[page] || 0) + 1; localStorage.setItem('ph_usage', JSON.stringify(u)); } catch (_) {}
   })();
+
+  // ---------- Code mode: saving the student's work (asked every time until they choose Yes or No) ----------
+  PH.CODE_KEY = 'ph_code_pending';
+  PH.saveCode = (st) => {
+    const first = (st.corrected || []).find((l) => l.trim() && !/^\s*(#|import|from|using|package|\/\/)/.test(l)) || '';
+    const title = (first.trim().slice(0, 40) || 'Code') + (st.language ? ' · ' + st.language : '');
+    return PH.rpc('code_save', { p_title: title, p_language: st.language || null, p_source: st.src === 'photo' ? 'photo' : 'text',
+      p_original: (st.original || []).join('\n'), p_corrected: (st.corrected || []).join('\n'), p_errors: st.errors || [], p_algorithm: st.algorithm || null, p_flowchart: st.flow || null });
+  };
+  PH.askSaveCode = (st) => new Promise((resolve) => {
+    const extra = [st.algorithm ? 'algorithm' : '', st.flow ? 'flowchart' : ''].filter(Boolean);
+    const q = extra.length ? `Do you want to save your code, ${extra.join(' and ')}?` : 'Did you want to save your code?';
+    const m = document.createElement('div'); m.className = 'ph-modal-lock';
+    m.innerHTML = `<div class="box"><h2>Did you want to save this?</h2><p>${q}</p><p class="sm">If you choose No, it is deleted.</p><div class="stack"><button class="btn" id="cdY" type="button">Yes, save it</button><button class="btn ghost" id="cdN" type="button">No, delete it</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector('#cdY').onclick = async (e) => { const b = e.currentTarget; PH.setBusy && PH.setBusy(b, true, 'Saving…'); try { await PH.saveCode(st); m.remove(); resolve('yes'); } catch (err) { PH.setBusy && PH.setBusy(b, false); PH.toast(err.message || 'Could not save. Check your internet and try again.', 'error'); } };
+    m.querySelector('#cdN').onclick = () => { m.remove(); resolve('no'); };
+  });
+  PH.checkCodePending = async () => {
+    let st = null; try { st = JSON.parse(localStorage.getItem(PH.CODE_KEY) || 'null'); } catch (_) {}
+    if (!st) return;
+    if (!(st.errors && st.errors.length) && !st.algorithm && !st.flow) { localStorage.removeItem(PH.CODE_KEY); return; }
+    await PH.askSaveCode(st); localStorage.removeItem(PH.CODE_KEY);   // the student has to pick Yes or No before using the app
+  };
 
   window.PH = PH;
 })();

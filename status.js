@@ -22,7 +22,7 @@ window.StatusKit = (() => {
 
   // ---------- music links ----------
   const PROVIDERS = [['spotify.com', 'Spotify', '🟢'], ['spotify.link', 'Spotify', '🟢'], ['youtu.be', 'YouTube', '▶️'], ['music.youtube.com', 'YouTube Music', '🎵'], ['youtube.com', 'YouTube', '▶️'],
-    ['music.apple.com', 'Apple Music', '🍎'], ['wynk.in', 'Wynk', '🎶'], ['wynkmusic.com', 'Wynk', '🎶'], ['jiosaavn.com', 'JioSaavn', '🎧'], ['saavn.com', 'JioSaavn', '🎧']];
+    ['music.apple.com', 'Apple Music', '🍎'], ['wynk.in', 'Wynk', '🎶'], ['wynkmusic.com', 'Wynk', '🎶'], ['jiosaavn.com', 'JioSaavn', '🎧'], ['saavn.com', 'JioSaavn', '🎧'], ['gaana.com', 'Gaana', '🎧'], ['music.amazon.in', 'Amazon Music', '🎧'], ['music.amazon.com', 'Amazon Music', '🎧'], ['soundcloud.com', 'SoundCloud', '☁️']];
   function parseLink(raw) {
     let u; try { u = new URL(String(raw || '').trim()); } catch (_) { return null; }
     if (u.protocol !== 'https:') return null;
@@ -34,6 +34,7 @@ window.StatusKit = (() => {
     else if (p[1] === 'YouTube' || p[1] === 'YouTube Music') {
       let id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v'); const list = u.searchParams.get('list');
       if (id && ID.test(id)) { out.embed = `https://www.youtube.com/embed/${id}`; out.h = 200; } else if (list && ID.test(list)) { out.embed = `https://www.youtube.com/embed/videoseries?list=${list}`; out.h = 200; } }
+    else if (p[1] === 'SoundCloud') { out.embed = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(u.toString()) + '&auto_play=true&visual=false'; out.h = 166; }
     else if (p[1] === 'Apple Music') { out.embed = `https://embed.music.apple.com${u.pathname}`.replace(/[^A-Za-z0-9_\-./:%]/g, ''); out.h = 175; }
     return out;
   }
@@ -43,18 +44,48 @@ window.StatusKit = (() => {
     for (const t of tries) { try { const c = new AbortController(), id = setTimeout(() => c.abort(), 4000); const r = await fetch(t, { signal: c.signal }); clearTimeout(id); const j = await r.json(); if (j && j.title) return String(j.title).slice(0, 120); } catch (_) {} }
     return '';
   }
+  // simple look-alike app icons (swap in the official logo files any time)
+  const LOGO = {
+    'Spotify': '<circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M5.3 9c4.2-1.3 9.4-1 13.4 1.5M6 12.5c3.5-1 7.6-.7 10.9 1.2M6.8 15.8c2.9-.8 6-.5 8.5 1" fill="none" stroke="#0b1a10" stroke-width="1.9" stroke-linecap="round"/>',
+    'YouTube': '<rect x="1" y="5" width="22" height="14" rx="4.2" fill="#FF0000"/><path d="M10 9l5.2 3L10 15z" fill="#fff"/>',
+    'YouTube Music': '<circle cx="12" cy="12" r="12" fill="#FF0000"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M10.4 9l4.4 3-4.4 3z" fill="#fff"/>',
+    'Apple Music': '<defs><linearGradient id="amg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FB5C74"/><stop offset="1" stop-color="#FA233B"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#amg)"/><path d="M16.2 5.5v9a2.3 2.3 0 11-1.4-2.1V8.4l-5.2 1.1v7.2a2.3 2.3 0 11-1.4-2.1V7.4z" fill="#fff"/>',
+    'JioSaavn': '<circle cx="12" cy="12" r="12" fill="#2BC5B4"/><text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui,sans-serif" fill="#fff">S</text>',
+    'Wynk': '<rect width="24" height="24" rx="6" fill="#E8203F"/><text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui,sans-serif" fill="#fff">w</text>',
+    'Gaana': '<circle cx="12" cy="12" r="12" fill="#E72C30"/><text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui,sans-serif" fill="#fff">G</text>',
+    'Amazon Music': '<rect width="24" height="24" rx="6" fill="#25D1DA"/><path d="M15.8 6.2v8.6a2 2 0 11-1.2-1.8V9l-4.4 1v5.8a2 2 0 11-1.2-1.8V8.2z" fill="#0b2b3a"/>',
+    'SoundCloud': '<rect width="24" height="24" rx="6" fill="#FF5500"/><path d="M6.5 16.5h10.2a2.8 2.8 0 00.3-5.6 4.2 4.2 0 00-7.9-1 3.4 3.4 0 00-2.6 6.6z" fill="#fff"/>' };
+  const logo = (name, size) => `<svg viewBox="0 0 24 24" width="${size || 40}" height="${size || 40}" aria-hidden="true">${LOGO[name] || LOGO.Spotify}</svg>`;
+  const APPS = [['Spotify', 'https://open.spotify.com/'], ['YouTube Music', 'https://music.youtube.com/'], ['YouTube', 'https://www.youtube.com/'], ['Apple Music', 'https://music.apple.com/'], ['JioSaavn', 'https://www.jiosaavn.com/'], ['Gaana', 'https://gaana.com/'], ['Wynk', 'https://wynk.in/music'], ['Amazon Music', 'https://music.amazon.in/'], ['SoundCloud', 'https://soundcloud.com/']];
+  // "pick the music app" row + the how-to text.  Tapping an app opens it (the phone app if installed, else the website).
+  const appPicker = (compact) => `<div class="sk-apps ${compact ? 'sm' : ''}">${APPS.map(([n, u]) => `<a class="sk-app" href="${u}" target="_blank" rel="noopener" aria-label="Open ${n}">${logo(n, compact ? 34 : 44)}<span>${n}</span></a>`).join('')}</div>
+    <p class="sk-note">1. Tap your music app and find the song.<br>2. Tap <b>Share</b> and copy the link.<br>3. Come back here and tap <b>Paste</b>.</p>`;
+  const pasteBtn = (input, after) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sk-paste'; b.textContent = 'Paste'; b.onclick = async () => { try { input.value = await navigator.clipboard.readText(); input.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { PH.toast('Press and hold in the box and choose Paste', 'info'); input.focus(); } }; return b; };
   function musicHtml(it) {
     const info = parseLink(it.link_url); if (!info) return '<div class="t">🎵</div>';
-    return `<div class="sk-music"><div class="sk-mi">${info.icon}</div><b>${esc(it.link_title || info.provider + ' link')}</b><span>${esc(info.provider)}</span>
-      ${info.embed ? `<iframe src="${esc(info.embed)}" width="100%" height="${info.h}" frameborder="0" allow="autoplay; encrypted-media; clipboard-write" loading="lazy" style="border-radius:14px;margin-top:12px;background:#000"></iframe>` : ''}
-      <a class="sk-open" href="${esc(info.url)}" target="_blank" rel="noopener">Open in ${esc(info.provider)} ↗</a></div>`;
+    return `<div class="sk-music"><div class="sk-mi">${logo(info.provider, 56)}</div><b>${esc(it.link_title || info.provider + ' song')}</b><span>${esc(info.provider)}</span>
+      <div class="sk-pl">${info.embed ? `<button type="button" class="sk-play" data-embed="${esc(info.embed)}" data-h="${info.h}" data-p="${esc(info.provider)}">▶ Play here</button>` : ''}<a class="sk-open" href="${esc(info.url)}" target="_blank" rel="noopener">Open in ${esc(info.provider)} ↗</a></div></div>`;
   }
+  // tapping Play puts the player in (a tap is needed so the phone allows sound)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.sk-play'); if (!b) return;
+    let src = b.dataset.embed; const p = b.dataset.p;
+    if (/youtube\.com\/embed/.test(src)) src += (src.includes('?') ? '&' : '?') + 'autoplay=1&playsinline=1&rel=0&origin=' + encodeURIComponent(location.origin);
+    const f = document.createElement('iframe'); f.src = src; f.width = '100%'; f.height = b.dataset.h; f.frameBorder = '0'; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.setAttribute('style', 'border-radius:14px;margin-top:12px;background:#000');
+    const card = b.closest('.sk-music'); const old = card.querySelector('iframe'); if (old) old.remove(); b.textContent = p === 'Spotify' ? '▶ Tap play in the player' : '♪ Playing'; card.querySelector('.sk-pl').after(f);
+    document.dispatchEvent(new CustomEvent('sk-music-play'));   // the status viewer pauses its timer so the song is not cut off
+  });
 
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `.sk{position:fixed;inset:0;z-index:140;background:#0d0d1c;color:#fff;display:flex;flex-direction:column;animation:fadeIn .2s both}
   .sk-top{display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px 8px}.sk-top h2{flex:1;font-size:18px;margin:0}
-  .sk-song{display:grid;gap:4px}.sk-sd{font-size:12px;color:rgba(255,255,255,.65);padding:0 4px;min-height:14px}.sk-x{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer}
+  .sk-apps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 6px;margin:8px 0}.sk-apps.sm{grid-template-columns:repeat(5,1fr);gap:8px 4px}.sk-app{display:grid;justify-items:center;gap:4px;text-decoration:none;color:#fff;font-size:10.5px;text-align:center}.sk-app span{opacity:.85;line-height:1.1}
+.sk-lrow{display:flex;gap:8px;align-items:center}.sk-lrow .sk-in{flex:1;min-width:0}.sk-paste{flex:none;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:800;background:linear-gradient(135deg,#7c6cff,#c16bff);color:#fff;cursor:pointer}
+.sk-sd2 summary{cursor:pointer;font-weight:700;padding:8px 2px;color:#fff;list-style:none}.sk-sd2 summary::-webkit-details-marker{display:none}
+.sk-pl{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px}.sk-play{border:0;border-radius:99px;padding:11px 20px;font:inherit;font-weight:800;color:#fff;background:linear-gradient(135deg,#7c6cff,#c16bff);cursor:pointer}
+.sk-mi{display:grid;place-items:center;margin-bottom:6px}
+.sk-song{display:grid;gap:4px}.sk-sd{font-size:12px;color:rgba(255,255,255,.65);padding:0 4px;min-height:14px}.sk-x{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer}
   .sk-body{flex:1;overflow:auto;padding:6px 14px 20px;display:flex;flex-direction:column;gap:14px}
   .sk-opts{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.sk-opts::-webkit-scrollbar{display:none}
   .sk-opt{flex:none;width:78px;border:0;background:none;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:grid;gap:6px;justify-items:center}
@@ -107,12 +138,12 @@ window.StatusKit = (() => {
       q('#skSend').onclick = async () => { const b = q('#skSend'); b.disabled = true; try { await send(); } catch (e) { PH.toast(e.message, 'error'); } finally { b.disabled = false; } };
     }
     let song = null;   // optional song for photo / layout / text / video statuses
-    const songRow = () => '<div class="sk-song"><input class="sk-in" id="skSong" maxlength="300" placeholder="Add a song link (YouTube, Spotify…)" inputmode="url" /><div class="sk-sd" id="skSongT"></div></div>';
+    const songRow = () => `<div class="sk-song"><details class="sk-sd2"><summary>♪ Add a song</summary>${appPicker(true)}<div class="sk-lrow"><input class="sk-in" id="skSong" maxlength="300" placeholder="Paste the song link here" inputmode="url" autocomplete="off" /></div><div class="sk-sd" id="skSongT"></div></details></div>`;
     function bindSong() {
-      const i = q('#skSong'); if (!i) return; let t = null;
+      const i = q('#skSong'); if (!i) return; let t = null; const lr = i.parentNode; if (!lr.querySelector('.sk-paste')) lr.appendChild(pasteBtn(i));
       i.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
         const v = i.value.trim(), tt = q('#skSongT'); if (!v) { song = null; tt.textContent = ''; return; }
-        const info = parseLink(v); if (!info) { song = null; tt.textContent = 'Paste a YouTube, Spotify, Apple Music or other music link'; return; }
+        const info = parseLink(v); if (!info) { song = null; tt.textContent = 'Share the song from a music app, then paste the link here'; return; }
         song = { url: info.url, provider: info.provider, title: '' }; tt.textContent = '♪ ' + info.provider; const ttl = await linkTitle(info); if (song && song.url === info.url) { song.title = ttl; tt.textContent = '♪ ' + (ttl || info.provider); } }, 450); };
     }
     async function save(row) {
@@ -224,17 +255,16 @@ window.StatusKit = (() => {
     // ---------- music link ----------
     function musicEd() {
       let info = null, title = '';
-      ov.innerHTML = `${top('Music status', home)}<div class="sk-body"><input class="sk-in" id="skLink" inputmode="url" placeholder="Paste a Spotify / YouTube / Apple Music / Wynk / JioSaavn link" />
-        <div id="skCard" style="display:grid;place-items:center"></div><input class="sk-in" id="skCap" maxlength="200" placeholder="Add a caption…" />
-        <p class="sk-note">We save the link and show a player for Spotify, YouTube and Apple Music. For Wynk and JioSaavn the card opens the app. Whole playlists cannot be imported into Guildin.</p></div>${bar()}`;
-      bindTop(home); let tm = 0;
+      ov.innerHTML = `${top('Music status', home)}<div class="sk-body"><p class="sk-note" style="font-size:13px;color:#fff">Choose your music app</p>${appPicker(false)}<div class="sk-lrow"><input class="sk-in" id="skLink" inputmode="url" placeholder="Paste the song link here" autocomplete="off" /></div>
+        <div id="skCard" style="display:grid;place-items:center"></div><input class="sk-in" id="skCap" maxlength="200" placeholder="Add a caption…" /></div>${bar()}`;
+      bindTop(home); let tm = 0; q('.sk-lrow').appendChild(pasteBtn(q('#skLink')));
       q('#skLink').oninput = (e) => { clearTimeout(tm); tm = setTimeout(async () => { info = parseLink(e.target.value); title = ''; const c = q('#skCard');
-        if (!info) { c.innerHTML = e.target.value.trim() ? '<p class="sk-note">That link is not supported. Use an https link from one of the music apps.</p>' : ''; return; }
+        if (!info) { c.innerHTML = e.target.value.trim() ? '<p class="sk-note">That link is not supported. Share the song from Spotify, YouTube, YouTube Music, Apple Music, JioSaavn, Gaana, Wynk, Amazon Music or SoundCloud.</p>' : ''; return; }
         c.innerHTML = musicHtml({ link_url: info.url, link_title: '' }); title = await linkTitle(info); if (q('#skLink') && info) c.innerHTML = musicHtml({ link_url: info.url, link_title: title }); }, 450); };
       bindBar(async () => { if (!info) throw new Error('Paste a supported music link'); await save({ kind: 'music', link_url: info.url, link_provider: info.provider, link_title: title || null, caption: q('#skCap').value.trim() || null }); });
     }
 
     home();
   }
-  return { open, fontCss, bgCss, musicHtml, parseLink, COLORS, FONTS };
+  return { open, fontCss, bgCss, musicHtml, parseLink, appPicker, COLORS, FONTS };
 })();

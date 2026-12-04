@@ -773,21 +773,37 @@
     const mine = (people[ME] || {}).full || A.ctx.profile.full_name || '';
     const ov = document.createElement('div'); ov.className = 'gm'; ov.style.setProperty('--gc', '#ff7a59'); document.body.appendChild(ov); PHAds.bar('game_play', ov);
     ov.innerHTML = `<div class="in stack"><div class="row between"><button class="bk" id="cl" type="button" aria-label="Back">←</button><b style="font-size:18px">🔥 FLAMES</b><span style="width:38px"></span></div>
-      <div class="seg" id="fm"><button class="on" data-m="find">Find by meaning</button><button data-m="two">Find by name</button></div>
-      <label class="field"><span>Your name</span><input class="input" id="fa" value="${esc(mine)}" maxlength="40" /></label><div id="fbody" class="stack"></div></div>`;
+      <div class="seg" id="fm"><button class="on" data-m="match">Match names</button><button data-m="two">Find by name</button><button data-m="find">Find by meaning</button></div>
+      <div id="fbody" class="stack"></div></div>`;
     ov.querySelector('#cl').onclick = () => ov.remove();
-    const body = ov.querySelector('#fbody'); let mode = 'find';
+    const body = ov.querySelector('#fbody'); let mode = 'match';
+    const chips = () => `<div class="chips">${Object.entries(FL).map(([k, v]) => `<button class="chip" data-k="${k}">${v[1]} ${v[0]}</button>`).join('')}</div>`;
+    // everyone in the class whose name gives this meaning with the typed name
+    const matches = (name, k) => Object.entries(people).filter(([id, p]) => id !== ME && clean(p.full) !== clean(name)).filter(([, p]) => flamesOf(name, p.full) === k);
+    const rows = (list, k) => list.length ? list.map(([, p]) => `<div class="card row fade-in">${PH.avatarHtml(p.name, p.avatar, 38)}<b class="grow">${esc(p.full)}</b><span>${FL[k][1]}</span></div>`).join('') : `<div class="card empty muted">No ${FL[k][0]} matches in your class 😄</div>`;
     const draw = () => {
-      if (mode === 'two') { body.innerHTML = `<label class="field"><span>Their name</span><input class="input" id="fb" list="cls" maxlength="40" placeholder="Type or pick a classmate" /><datalist id="cls">${Object.values(people).map((p) => `<option value="${esc(p.full)}">`).join('')}</datalist></label><button class="btn" id="go">Find out 🔥</button><div id="fr"></div>`;
-        body.querySelector('#go').onclick = () => { const a = ov.querySelector('#fa').value, b = body.querySelector('#fb').value; if (clean(a).length < 2 || clean(b).length < 2) return PH.toast('Enter both names', 'error'); const r = flamesOf(a, b);
-          body.querySelector('#fr').innerHTML = `<div class="card fl-res fade-in"><div class="muted small">${esc(a)} + ${esc(b)}</div><div class="big" style="animation:flash .6s ease">${FL[r][1]} ${FL[r][0]}</div></div>`; }; }
-      else { body.innerHTML = `<p class="muted small">Pick a meaning to see which classmates match you.</p><div class="chips">${Object.entries(FL).map(([k, v]) => `<button class="chip" data-k="${k}">${v[1]} ${v[0]}</button>`).join('')}</div><div id="fr" class="stack"></div>`;
-        body.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { body.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); const a = ov.querySelector('#fa').value; if (clean(a).length < 2) return PH.toast('Enter your name', 'error');
-          const m = Object.entries(people).filter(([id]) => id !== ME).filter(([, p]) => flamesOf(a, p.full) === b.dataset.k);
-          body.querySelector('#fr').innerHTML = m.length ? m.map(([, p]) => `<div class="card row fade-in">${PH.avatarHtml(p.name, p.avatar, 38)}<b class="grow">${esc(p.full)}</b><span>${FL[b.dataset.k][1]}</span></div>`).join('') : `<div class="card empty muted">No ${FL[b.dataset.k][0]} matches in your class 😄</div>`; PH.fillAvatars(body); })); }
+      if (mode === 'match') {
+        // 1) type any name  2) tap a meaning  3) see which classmates match that name with that meaning
+        body.innerHTML = `<label class="field"><span>Type any name</span><input class="input" id="fa" maxlength="40" placeholder="Any name" autocomplete="off" /></label>
+          <p class="muted small">Now pick a meaning to see which classmates match this name.</p>${chips()}<div id="fr" class="stack"></div>`;
+        body.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { body.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); const a = body.querySelector('#fa').value;
+          if (clean(a).length < 2) return PH.toast('Type a name first', 'error');
+          body.querySelector('#fr').innerHTML = rows(matches(a, b.dataset.k), b.dataset.k); PH.fillAvatars(body); }));
+      } else if (mode === 'two') {
+        body.innerHTML = `<label class="field"><span>Your name</span><input class="input" id="fa" value="${esc(mine)}" maxlength="40" /></label>
+          <label class="field"><span>Their name</span><input class="input" id="fb" list="cls" maxlength="40" placeholder="Type or pick a classmate" /><datalist id="cls">${Object.values(people).map((p) => `<option value="${esc(p.full)}">`).join('')}</datalist></label><button class="btn" id="go">Find out 🔥</button><div id="fr"></div>`;
+        body.querySelector('#go').onclick = () => { const a = body.querySelector('#fa').value, b = body.querySelector('#fb').value; if (clean(a).length < 2 || clean(b).length < 2) return PH.toast('Enter both names', 'error'); const r = flamesOf(a, b);
+          body.querySelector('#fr').innerHTML = `<div class="card fl-res fade-in"><div class="muted small">${esc(a)} + ${esc(b)}</div><div class="big" style="animation:flash .6s ease">${FL[r][1]} ${FL[r][0]}</div></div>`; };
+      } else {
+        body.innerHTML = `<label class="field"><span>Your name</span><input class="input" id="fa" value="${esc(mine)}" maxlength="40" /></label>
+          <p class="muted small">Pick a meaning to see which classmates match you.</p>${chips()}<div id="fr" class="stack"></div>`;
+        body.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { body.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); const a = body.querySelector('#fa').value;
+          if (clean(a).length < 2) return PH.toast('Enter your name', 'error');
+          body.querySelector('#fr').innerHTML = rows(matches(a, b.dataset.k), b.dataset.k); PH.fillAvatars(body); }));
+      }
     };
     ov.querySelectorAll('#fm button').forEach((b) => (b.onclick = () => { mode = b.dataset.m; ov.querySelectorAll('#fm button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
-        draw();
+    draw();
   }
 
   await checkLock(); pollSessions();
