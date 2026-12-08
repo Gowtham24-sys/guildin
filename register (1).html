@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B16" />
+  <title>Guildin · Join</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .brand { text-align: center; padding: 18px 0 6px; font-size: 30px; font-weight: 800; letter-spacing: .3px; }
+    .brand b { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .tagline { text-align: center; color: var(--muted); font-size: 13.5px; margin-bottom: 18px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+    .tabs button { font: inherit; font-weight: 700; color: var(--muted); background: transparent; border: 0; padding: 11px; border-radius: 12px; cursor: pointer; }
+    .tabs button.on { color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .photo { display: grid; justify-items: center; gap: 8px; }
+    .photo .ring { --s: 92px; position: relative; }
+    .photo .avatar { --s: 92px; font-size: 32px; }
+    .photo .cam { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #111; font-size: 16px; border: 0; cursor: pointer; }
+    .pick { display: flex; gap: 8px; }
+    .big-choice { display: grid; gap: 4px; text-align: left; padding: 18px; cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 22px; color: var(--text); font: inherit; width: 100%; transition: transform .12s, border .2s; }
+    .big-choice:active { transform: scale(.98); }
+    .big-choice:hover { border-color: var(--accent); }
+    .big-choice .em { font-size: 28px; }
+    .big-choice strong { font-size: 17px; }
+    .code-input { text-align: center; letter-spacing: 6px; font-size: 22px; font-weight: 800; text-transform: uppercase; }
+    .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .days::-webkit-scrollbar { display: none; }
+    .days .chip { flex: none; padding: 8px 14px; position: relative; }
+    .days .chip i { font-style: normal; margin-left: 6px; font-size: 11px; opacity: .8; }
+    .ttspin { font-size: 40px; animation: ttp 1.2s ease-in-out infinite; } @keyframes ttp { 50% { transform: scale(1.25) rotate(15deg); } }
+    .ttd { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; } .ttd:first-child { border-top: 0; } .ttd b { display: inline-block; width: 38px; } .ttd span { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.07); font-size: 12px; }
+    .slot { display: grid; grid-template-columns: 1fr 1fr 34px; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.04); }
+    .slot .subj { grid-column: 1 / 3; }
+    .slot .x { grid-row: 1 / 3; grid-column: 3; align-self: center; width: 34px; height: 34px; border-radius: 10px; border: 0; cursor: pointer; background: rgba(255,93,115,.15); color: var(--bad); font-size: 15px; }
+    .code-box { text-align: center; padding: 22px; border-radius: 22px; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .code-box .code { font-size: 36px; font-weight: 800; letter-spacing: 8px; margin: 8px 0; }
+    .steps { display: flex; gap: 6px; justify-content: center; margin: 4px 0 14px; }
+    .steps i { width: 26px; height: 5px; border-radius: 9px; background: var(--line); }
+    .steps i.on { background: var(--accent); }
+    .back { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; padding: 6px 0; }
+  </style>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body class="theme-attendance">
+<main class="app no-nav">
+  <div class="brand">Peer<b>Hub</b></div>
+  <p class="tagline">Your class. One app.</p>
+
+  <!-- ============ 1) SIGN UP / LOG IN ============ -->
+  <section id="s-auth" class="screen stack fade-in">
+    <div class="tabs">
+      <button id="tabSignup" class="on" type="button">Create account</button>
+      <button id="tabLogin" type="button">Log in</button>
+    </div>
+
+    <form id="signupForm" class="card stack" autocomplete="on" novalidate>
+      <div class="photo">
+        <div class="ring">
+          <span class="avatar" id="photoPreview">📷</span>
+        </div>
+        <div class="pick">
+          <label class="btn ghost small" for="camInput">Camera</label>
+          <label class="btn ghost small" for="galInput">Gallery</label>
+        </div>
+        <span class="small muted">Profile photo is optional</span>
+        <input id="camInput" type="file" accept="image/*" capture="user" hidden />
+        <input id="galInput" type="file" accept="image/*" hidden />
+      </div>
+      <label class="field"><span>Full name</span><input class="input" id="fullName" placeholder="Your full name" autocomplete="name" maxlength="60" /></label>
+      <label class="field"><span>Nickname</span><input class="input" id="nickname" placeholder="What your friends call you" maxlength="30" /></label>
+      <label class="field"><span>Phone number</span><input class="input" id="phone" type="tel" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel" maxlength="10" /></label>
+      <label class="field"><span>Email</span><input class="input" id="email" type="email" placeholder="you@example.com" autocomplete="email" /></label>
+      <label class="field"><span>Date of birth</span><input class="input" id="dob" type="date" /></label>
+      <label class="field"><span>Password</span><input class="input" id="password" type="password" placeholder="At least 8 characters" autocomplete="new-password" /></label>
+      <button class="btn" id="signupBtn" type="submit">Create account</button>
+    </form>
+
+    <form id="loginForm" class="card stack hidden" novalidate>
+      <label class="field"><span>Email</span><input class="input" id="lEmail" type="email" placeholder="you@example.com" autocomplete="email" /></label>
+      <label class="field"><span>Password</span><input class="input" id="lPassword" type="password" placeholder="Your password" autocomplete="current-password" /></label>
+      <button class="btn" id="loginBtn" type="submit">Log in</button>
+    </form>
+  </section>
+
+  <!-- ============ 1b) EMAIL CODE (OTP) ============ -->
+  <section id="s-otp" class="screen stack hidden fade-in">
+    <button class="back" id="otpBack" type="button">← Back</button>
+    <h1>Enter the code</h1>
+    <p class="muted">We sent a verification code to <b id="otpTo"></b>. Type it below to create your account.</p>
+    <form id="otpForm" class="card stack" novalidate>
+      <input class="input code-input" id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" />
+      <button class="btn" id="otpBtn" type="submit">Verify and continue</button>
+      <button class="btn ghost" id="otpResend" type="button">Send the code again</button>
+    </form>
+    <p class="muted small" style="text-align:center">Can’t find it? Check Spam and Promotions. It can take up to 2 minutes.</p><button class="btn ghost small" id="otpOther" type="button" style="margin:6px auto 0;display:block">Use a different email</button>
+  </section>
+
+  <!-- ============ 2) JOIN OR CREATE ============ -->
+  <section id="s-group" class="screen stack hidden fade-in">
+    <h1>Almost there 🎉</h1>
+    <p class="muted">Join your class group or start a new one.</p>
+    <button class="big-choice" id="chooseJoin" type="button"><span class="em">🔑</span><strong>I have an invite code</strong><span class="muted small">Your admin shared a code on WhatsApp</span></button>
+    <button class="big-choice" id="chooseCreate" type="button"><span class="em">🏫</span><strong>Create a community</strong><span class="muted small">You become the admin of your class</span></button>
+    <button class="back" id="logoutBtn1" type="button">Log out</button>
+  </section>
+
+  <!-- ============ 3a) JOIN ============ -->
+  <section id="s-join" class="screen stack hidden fade-in">
+    <button class="back" data-back="s-group" type="button">← Back</button>
+    <h1>Enter invite code</h1>
+    <form id="joinForm" class="card stack" novalidate>
+      <input class="input code-input" id="joinCode" maxlength="8" placeholder="XXXXXXXX" autocomplete="off" autocapitalize="characters" />
+      <button class="btn" id="joinBtn" type="submit">Join class</button>
+    </form>
+  </section>
+
+  <!-- ============ 3b) CREATE: DETAILS ============ -->
+  <section id="s-create1" class="screen stack hidden fade-in">
+    <button class="back" data-back="s-group" type="button">← Back</button>
+    <div class="steps"><i class="on"></i><i></i></div>
+    <h1>Create your community</h1>
+    <form id="createForm" class="card stack" novalidate>
+      <label class="field"><span>Group name</span><input class="input" id="gName" placeholder="e.g. CSE 2nd Year - A" maxlength="60" /></label>
+      <label class="field"><span>How many students are in your class?</span><input class="input" id="gMembers" type="number" inputmode="numeric" min="2" max="200" placeholder="e.g. 60" /></label>
+      <label class="field"><span>Attendance % required for exams</span><input class="input" id="gPercent" type="number" inputmode="numeric" min="1" max="100" value="75" /></label>
+      <label class="field"><span>College starting date</span><input class="input" id="gStart" type="date" /></label>
+      <button class="btn" type="submit">Next: Timetable</button>
+    </form>
+  </section>
+
+  <!-- ============ 3c) CREATE: TIMETABLE ============ -->
+  <section id="s-create2" class="screen stack hidden fade-in">
+    <button class="back" data-back="s-create1" type="button">← Back</button>
+    <div class="steps"><i class="on"></i><i class="on"></i></div>
+    <h1>Your timetable</h1>
+    <p class="muted small">Just upload a photo of your class timetable. Guildin reads it for you — <b>no typing</b>.</p>
+
+    <div id="ttUpload" class="stack">
+      <div class="card" style="text-align:center"><div style="font-size:44px">🗓️</div>
+        <div class="muted small" style="margin-top:6px">Tips for a good photo:<br/>✔ Whole timetable inside the photo &nbsp; ✔ Good light<br/>✔ Hold the phone straight above it</div></div>
+      <button class="btn" id="ttCam" type="button">📸 Take a photo</button>
+      <button class="btn ghost" id="ttGal" type="button">🖼️ Choose from gallery</button>
+      <button class="link small" id="ttManual" type="button">I don't have a photo — add it by hand</button>
+    </div>
+    <input type="file" id="ttFileCam" accept="image/*" capture="environment" class="hidden" />
+    <input type="file" id="ttFileGal" accept="image/*" class="hidden" />
+
+    <div id="ttBusy" class="card hidden" style="text-align:center"><div class="ttspin">✨</div><b>Reading your timetable…</b><div class="muted small">This takes about 10–20 seconds</div></div>
+
+    <div id="ttReview" class="stack hidden">
+      <img id="ttThumb" alt="Your timetable" style="width:100%;max-height:150px;object-fit:cover;border-radius:14px;border:1px solid var(--line)" />
+      <div class="card"><b>Here is what we found</b><div class="muted small" style="margin:2px 0 8px">Check it. If something is wrong, tap “Fix something”.</div><div id="ttSummary"></div><div id="ttNotes" class="muted small" style="margin-top:8px"></div></div>
+      <div class="row"><button class="btn ghost small" id="ttRetry" type="button">📸 Different photo</button><button class="btn ghost small" id="ttFix" type="button">✏️ Fix something</button></div>
+    </div>
+
+    <div id="ttEdit" class="stack hidden">
+      <p class="muted small">Change a time or subject, add or remove a class. Leave a day empty if there are no classes.</p>
+      <div class="days" id="dayTabs"></div>
+      <div id="slotList" class="stack"></div>
+      <div class="row">
+        <button class="btn ghost small" id="addSlot" type="button">+ Add class</button>
+        <button class="btn ghost small" id="copyPrev" type="button">Copy previous day</button>
+      </div>
+      <datalist id="subjList"></datalist>
+    </div>
+    <button class="btn hidden" id="createBtn" type="button">✅ Looks right — Create community</button>
+  </section>
+
+  <!-- ============ 4) DONE ============ -->
+  <section id="s-done" class="screen stack hidden fade-in">
+    <h1>Community created ✅</h1>
+    <div class="code-box">
+      <div class="muted small">Your invite code</div>
+      <div class="code" id="doneCode">--------</div>
+      <div class="row" style="justify-content:center">
+        <button class="btn ghost small" id="copyCode" type="button">Copy</button>
+        <button class="btn small" id="shareCode" type="button">Share on WhatsApp</button>
+      </div>
+    </div>
+    <p class="muted small">Send this code to your classmates. When your class is full, the CR election starts automatically.</p>
+    <button class="btn" id="goHome" type="button">Continue</button>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(() => {
+  const HOME = 'home.html';   // change to attendance.html until the Home page is built
+  const $ = (s) => document.querySelector(s);
+  const show = (id) => { document.querySelectorAll('.screen').forEach((e) => e.classList.add('hidden')); $('#' + id).classList.remove('hidden'); window.scrollTo(0, 0); };
+  let photoBlob = null, createdCode = '';
+
+  // ---------- tabs ----------
+  const setTab = (login) => {
+    $('#tabLogin').classList.toggle('on', login); $('#tabSignup').classList.toggle('on', !login);
+    $('#loginForm').classList.toggle('hidden', !login); $('#signupForm').classList.toggle('hidden', login);
+  };
+  $('#tabLogin').onclick = () => setTab(true);
+  $('#tabSignup').onclick = () => setTab(false);
+  document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => show(b.dataset.back)));
+
+  // ---------- photo (camera or gallery, resized before upload) ----------
+  const compress = (file, max = 512) => new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => { URL.revokeObjectURL(url); b ? res(b) : rej(new Error('Could not read that photo')); }, 'image/jpeg', 0.85);
+    };
+    img.onerror = () => rej(new Error('Could not read that photo'));
+    img.src = url;
+  });
+  const onPhoto = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const cropped = await PH.cropPhoto(f); if (!cropped) { e.target.value = ''; return; }
+      photoBlob = cropped;
+      const p = $('#photoPreview'); p.textContent = ''; p.style.backgroundImage = `url(${URL.createObjectURL(photoBlob)})`;
+    } catch (err) { PH.toast(err.message, 'error'); }
+    e.target.value = '';
+  };
+  $('#camInput').onchange = onPhoto; $('#galInput').onchange = onPhoto;
+
+  // ---------- where to go after login ----------
+  async function afterAuth() {
+    const ctx = await PH.context(true);
+    if (ctx.group) { location.replace(HOME); return; }
+    show('s-group'); PH.bootHide();
+  }
+
+  async function savePhoto(uid) {
+    if (!photoBlob || !uid) return;
+    const path = `${uid}/avatar.jpg`;
+    const up = await PH.db.storage.from('avatars').upload(path, photoBlob, { upsert: true, contentType: 'image/jpeg' });
+    if (!up.error) await PH.db.from('profiles').update({ avatar_path: path }).eq('id', uid);
+    else PH.toast('Account created, but the photo could not upload', 'info');
+  }
+
+  // clear messages when the email could not be sent
+  const mailErr = (m) => /rate limit|too many|seconds/i.test(m || '') ? 'Too many emails were sent. Please wait a few minutes and try again.'
+    : /not authorized|not allowed|invalid.*email/i.test(m || '') ? 'This email could not receive the code. Try another email, or ask your admin to finish the email setup.'
+    : /sending.*email|smtp|confirmation email/i.test(m || '') ? 'The email could not be sent. Your admin needs to finish the email (SMTP) setup in Supabase.' : m;
+  // ---------- email code (OTP) ----------
+  let otpEmail = '', resendT = null;
+  function cooldown(sec) {
+    const b = $('#otpResend'); clearInterval(resendT); b.disabled = true; let n = sec;
+    const tick = () => { b.textContent = n > 0 ? `Send the code again (${n}s)` : 'Send the code again'; b.disabled = n > 0; if (n-- <= 0) clearInterval(resendT); };
+    tick(); resendT = setInterval(tick, 1000);
+  }
+  function showOtp(email) { otpEmail = email; $('#otpTo').textContent = email; $('#otpCode').value = ''; show('s-otp'); cooldown(30); setTimeout(() => $('#otpCode').focus(), 250); }
+  $('#otpBack').onclick = () => show('s-auth'); $('#otpOther').onclick = () => show('s-auth');
+  $('#otpForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const token = $('#otpCode').value.replace(/\D/g, '');
+    if (token.length < 6) return PH.toast('Enter the code from your email', 'error');
+    const btn = $('#otpBtn'); PH.setBusy(btn, true, 'Verifying…');
+    try {
+      const { data, error } = await PH.db.auth.verifyOtp({ email: otpEmail, token, type: 'signup' });
+      if (error) throw error;
+      if (data && data.user) await savePhoto(data.user.id);
+      await afterAuth();
+    } catch (err) { PH.toast(/expired|invalid/i.test(err.message) ? 'That code is wrong or expired. Ask for a new one.' : err.message, 'error'); }
+    finally { PH.setBusy(btn, false); }
+  };
+  $('#otpResend').onclick = async () => {
+    try { const { error } = await PH.db.auth.resend({ type: 'signup', email: otpEmail }); if (error) throw error; PH.toast('New code sent. Check Inbox, Spam and Promotions.', 'success'); cooldown(30); }
+    catch (err) { PH.toast(mailErr(err.message), 'error'); }
+  };
+
+  // ---------- sign up ----------
+  $('#signupForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const v = { full_name: $('#fullName').value.trim(), nickname: $('#nickname').value.trim(), phone: $('#phone').value.trim(),
+                email: $('#email').value.trim(), dob: $('#dob').value, password: $('#password').value };
+    if (v.full_name.length < 2) return PH.toast('Please enter your full name', 'error');
+    if (!/^[0-9]{10}$/.test(v.phone)) return PH.toast('Enter a valid 10-digit phone number', 'error');
+    if (!/^\S+@\S+\.\S+$/.test(v.email)) return PH.toast('Enter a valid email', 'error');
+    if (!v.dob || v.dob >= PH.todayISO()) return PH.toast('Enter your date of birth', 'error');
+    if (v.password.length < 8) return PH.toast('Password must be at least 8 characters', 'error');
+    if (!PH.db) return PH.toast('Add your Supabase keys in config.js first', 'error');
+
+    const btn = $('#signupBtn'); PH.setBusy(btn, true, 'Creating account…');
+    try {
+      const { data, error } = await PH.db.auth.signUp({
+        email: v.email, password: v.password,
+        options: { data: { full_name: v.full_name, nickname: v.nickname, phone: v.phone, dob: v.dob } } });
+      if (error) throw error;
+      if (!data.session) {   // no email check: log straight in. (If this fails, "Confirm email" is still ON in Supabase.)
+        const r = await PH.db.auth.signInWithPassword({ email: v.email, password: v.password });
+        if (r.error) throw new Error('Email confirmation is still switched on in Supabase. Turn off "Confirm email" (Authentication → Sign In / Providers → Email), then try again.');
+        data.user = r.data.user;
+      }
+      await savePhoto(data.user.id);
+      await afterAuth();
+    } catch (err) { PH.toast(mailErr(err.message), 'error'); }
+    finally { PH.setBusy(btn, false); }
+  };
+
+  // ---------- log in ----------
+  $('#loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!PH.db) return PH.toast('Add your Supabase keys in config.js first', 'error');
+    const btn = $('#loginBtn'); PH.setBusy(btn, true, 'Logging in…');
+    try {
+      const { error } = await PH.db.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPassword').value });
+      if (error) throw new Error(/not confirmed/i.test(error.message) ? 'This account was created while email confirmation was ON. Ask the admin to confirm it in Supabase, or sign up again with a new email.' : error.message);
+      await afterAuth();
+    } catch (err) { PH.toast(err.message, 'error'); }
+    finally { PH.setBusy(btn, false); }
+  };
+
+  $('#logoutBtn1').onclick = () => PH.logout();
+  $('#chooseJoin').onclick = () => show('s-join');
+  $('#chooseCreate').onclick = () => show('s-create1');
+
+  // ---------- join with invite code ----------
+  $('#joinForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $('#joinCode').value.trim().toUpperCase();
+    if (code.length < 6) return PH.toast('Enter the invite code', 'error');
+    const btn = $('#joinBtn'); PH.setBusy(btn, true, 'Joining…');
+    try { await PH.rpc('join_group', { p_code: code }); PH.clearCtx(); PH.toast('Welcome to the class! 🎉', 'success'); setTimeout(() => location.replace(HOME), 700); }
+    catch (err) { PH.toast(err.message, 'error'); }
+    finally { PH.setBusy(btn, false); }
+  };
+
+  // ---------- create: details ----------
+  $('#createForm').onsubmit = (e) => {
+    e.preventDefault();
+    const n = $('#gName').value.trim(), m = +$('#gMembers').value, p = +$('#gPercent').value, s = $('#gStart').value;
+    if (n.length < 2) return PH.toast('Enter a group name', 'error');
+    if (!(m >= 2 && m <= 200)) return PH.toast('Members must be between 2 and 200', 'error');
+    if (!(p >= 1 && p <= 100)) return PH.toast('Percentage must be between 1 and 100', 'error');
+    if (!s) return PH.toast('Pick the college starting date', 'error');
+    show('s-create2'); resetTT();
+  };
+
+  // ---------- create: timetable builder ----------
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const tt = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+  let day = 1;
+  const allSubjects = () => [...new Set(Object.values(tt).flat().map((r) => r.sub.trim()).filter(Boolean))];
+
+  // The first time a day is opened, it starts with the SAME period timings as the nearest day that has them
+  // (subjects left empty), so timings are typed only once. Every time can still be changed.
+  const visited = new Set();
+  function ensureDay(d) {
+    if (visited.has(d)) return; visited.add(d);
+    if (tt[d].length) return;
+    let src = null;
+    for (let k = d - 1; k >= 1 && !src; k--) if (tt[k].length) src = tt[k];
+    for (let k = d + 1; k <= 6 && !src; k++) if (tt[k].length) src = tt[k];
+    if (src) tt[d] = src.map((r) => ({ s: r.s, e: r.e, sub: '' }));
+  }
+
+  function renderTT() {
+    ensureDay(day);
+    $('#dayTabs').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip ${i + 1 === day ? 'on' : ''}" data-d="${i + 1}">${d}<i>${tt[i + 1].filter((r) => r.sub.trim()).length || ''}</i></button>`).join('');
+    $('#dayTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { day = +b.dataset.d; renderTT(); }));
+    $('#subjList').innerHTML = allSubjects().map((s) => `<option value="${PH.esc(s)}">`).join('');
+    const rows = tt[day];
+    $('#slotList').innerHTML = rows.length ? rows.map((r, i) => `
+      <div class="slot" data-i="${i}">
+        <input class="input" type="time" data-k="s" value="${r.s}" />
+        <input class="input" type="time" data-k="e" value="${r.e}" />
+        <input class="input subj" list="subjList" data-k="sub" placeholder="Subject (leave empty if no class)" maxlength="60" value="${PH.esc(r.sub)}" />
+        <button class="x" type="button" aria-label="Remove">✕</button>
+      </div>`).join('') : `<div class="card muted small" style="text-align:center">No classes added for ${DAYS[day - 1]} yet.<br/>Tap “+ Add class”. Skip a day if there are no classes.</div>`;
+    $('#slotList').querySelectorAll('.slot').forEach((el) => {
+      const i = +el.dataset.i;
+      el.querySelectorAll('input').forEach((inp) => (inp.oninput = () => { tt[day][i][inp.dataset.k] = inp.value; if (inp.dataset.k === 'sub') $('#subjList').innerHTML = allSubjects().map((s) => `<option value="${PH.esc(s)}">`).join(''); }));
+      el.querySelector('.x').onclick = () => { tt[day].splice(i, 1); renderTT(); };
+    });
+  }
+  $('#addSlot').onclick = () => {
+    const last = tt[day][tt[day].length - 1];
+    tt[day].push({ s: last ? last.e : '09:30', e: '', sub: '' }); renderTT();
+  };
+  $('#copyPrev').onclick = () => {
+    if (day === 1) return PH.toast('There is no previous day for Monday', 'info');
+    tt[day] = tt[day - 1].map((r) => ({ ...r })); renderTT();
+  };
+
+
+  // ---------- timetable from a photo ----------
+  const VIEW = { upload: ['ttUpload'], busy: ['ttBusy'], review: ['ttReview', 'createBtn'], edit: ['ttEdit', 'createBtn'] };
+  function ttView(v) { ['ttUpload', 'ttBusy', 'ttReview', 'ttEdit', 'createBtn'].forEach((id) => $('#' + id).classList.toggle('hidden', !VIEW[v].includes(id))); }
+  function resetTT() { ttView('upload'); }
+  const b64 = (blob) => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = () => rej(new Error('Could not read the photo')); f.readAsDataURL(blob); });
+  function summary() {
+    $('#ttSummary').innerHTML = DAYS.map((d, i) => { const r = tt[i + 1].filter((x) => x.sub.trim()); return `<div class="ttd"><b>${d}</b>${r.length ? r.map((x) => `<span>${x.s}–${x.e} ${PH.esc(x.sub)}</span>`).join('') : '<span class="muted">no classes</span>'}</div>`; }).join('');
+  }
+  async function readPhoto(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return PH.toast('Please choose a photo', 'error');
+    ttView('busy');
+    try {
+      const blob = await PH.compressForAI(file, 200);
+      $('#ttThumb').src = URL.createObjectURL(blob);
+      const { data, error } = await PH.db.functions.invoke('parse-timetable', { body: { image: await b64(blob) } });
+      let msg = data && data.error; if (!msg && error) { try { msg = (await error.context.json()).error; } catch (_) { msg = error.message; } }
+      if (msg) throw new Error(msg);
+      for (let d = 1; d <= 6; d++) { tt[d] = (data.days[String(d)] || []).map((r) => ({ s: r.start, e: r.end, sub: r.subject })); visited.add(d); }
+      summary(); $('#ttNotes').textContent = data.notes ? 'Note: ' + data.notes : ''; ttView('review');
+    } catch (err) { PH.toast(err.message, 'error'); ttView('upload'); }
+  }
+  $('#ttCam').onclick = () => $('#ttFileCam').click();
+  $('#ttGal').onclick = () => $('#ttFileGal').click();
+  ['ttFileCam', 'ttFileGal'].forEach((id) => ($('#' + id).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; readPhoto(f); }));
+  $('#ttRetry').onclick = () => ttView('upload');
+  $('#ttFix').onclick = () => { ttView('edit'); renderTT(); };
+  $('#ttManual').onclick = () => { ttView('edit'); renderTT(); };
+
+  function buildPayload() {
+    const out = [];
+    for (let d = 1; d <= 6; d++) {
+      const rows = tt[d].filter((r) => r.sub.trim()).map((r) => ({ ...r, sub: r.sub.trim() }));   // rows without a subject = no class
+      for (const r of rows) {
+        if (!r.s || !r.e || !r.sub) throw new Error(`${DAYS[d - 1]}: fill start time, end time and subject for every class`);
+        if (r.e <= r.s) throw new Error(`${DAYS[d - 1]}: end time must be after start time (${r.sub})`);
+      }
+      rows.sort((a, b) => a.s.localeCompare(b.s));
+      for (let i = 1; i < rows.length; i++) if (rows[i].s < rows[i - 1].e) throw new Error(`${DAYS[d - 1]}: ${rows[i - 1].sub} and ${rows[i].sub} overlap`);
+      rows.forEach((r) => out.push({ day: d, start: r.s, end: r.e, subject: r.sub }));
+    }
+    if (!out.length) throw new Error('Add at least one class to your timetable');
+    return out;
+  }
+
+  $('#createBtn').onclick = async () => {
+    let payload; try { payload = buildPayload(); } catch (err) { if ($('#ttEdit').classList.contains('hidden')) { ttView('edit'); renderTT(); } return PH.toast(err.message, 'error'); }
+    const btn = $('#createBtn'); PH.setBusy(btn, true, 'Creating…');
+    try {
+      const res = await PH.rpc('create_group', {
+        p_name: $('#gName').value.trim(), p_expected_members: +$('#gMembers').value,
+        p_required_percentage: +$('#gPercent').value, p_college_start_date: $('#gStart').value, p_timetable: payload });
+      PH.clearCtx(); createdCode = res.invite_code; $('#doneCode').textContent = createdCode; show('s-done');
+    } catch (err) { PH.toast(err.message, 'error'); }
+    finally { PH.setBusy(btn, false); }
+  };
+
+  $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(createdCode); PH.toast('Code copied', 'success'); } catch (_) { PH.toast(createdCode, 'info'); } };
+  $('#shareCode').onclick = () => {
+    const msg = `Join our class on Guildin! 🎓\nOpen the app → "I have an invite code" → enter: ${createdCode}`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  };
+  $('#goHome').onclick = () => location.replace(HOME);
+
+  // ---------- on page load: already logged in? ----------
+  (async () => {
+    if (!PH.db) { PH.toast('Open config.js and paste your Supabase URL and anon key', 'error'); return; }
+    const saved = PH.hasStoredLogin();
+    if (saved) PH.bootShow('Please wait…');
+    let session = null; try { session = (await PH.db.auth.getSession()).data.session; } catch (_) {}
+    if (session) { try { await afterAuth(); } catch (e) { if (!navigator.onLine) { PH.waitForNet(); return; } PH.bootHide(); PH.toast(e.message, 'error'); } }
+    else if (saved && !navigator.onLine) PH.waitForNet();
+    else PH.bootHide();
+  })();
+})();
+</script>
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+</body>
+</html>
