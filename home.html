@@ -133,6 +133,13 @@
     .cgrid .d em { position: relative; z-index: 1; font-style: normal; } .cgrid .d .sy { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; opacity: .2; pointer-events: none; }
     .sv-songchip { margin-top: 8px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
     .sv-songbox { margin-top: 10px; padding: 10px; border-radius: 16px; background: rgba(0,0,0,.55); }
+    .tthero b, .ttc b { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hscroll .hcard { flex: 0 0 88%; } .hscroll .hcard:only-child { flex-basis: 100%; }
+    .exchip { display: grid; gap: 3px; margin-top: 7px; border-radius: 14px; padding: 9px 11px; background: linear-gradient(135deg, rgba(255,122,89,.26), rgba(255,181,71,.2)); border: 1.5px solid rgba(255,181,71,.55); }
+    .exchip b { font-size: 16px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .exchip .dt { font-size: 12px; color: var(--muted); } .exchip em { font-style: normal; font-size: 12.5px; font-weight: 800; color: #ffd58a; }
+    .cv .vt { font-size: 13px; font-weight: 800; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cv .vgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
+    .vb { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 6px 2px; display: grid; justify-items: center; gap: 1px; font: inherit; cursor: pointer; } .vb span { font-size: 19px; line-height: 1; } .vb small { font-size: 9.5px; font-weight: 700; }
+    .vplay { position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 11px; z-index: 2; }
     .badge-dot { position: absolute; top: -6px; right: 4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #ff3b57; color: #fff; font-size: 11px; font-weight: 800; display: none; place-items: center; z-index: 3; box-shadow: 0 0 0 3px #0B0B16; } .badge-dot:not(:empty), .badge-dot.on { display: grid; } .badge-dot.on:empty { min-width: 12px; width: 12px; height: 12px; padding: 0; top: -3px; }
     .lever .badge-dot { top: 50%; right: 16px; transform: translateY(-50%); box-shadow: none; z-index: 3; }
     .lever .badge-dot.on:empty { top: 50%; }
@@ -343,46 +350,41 @@
   let exSum = [], exBy = {};
   async function loadExSum() { try { exSum = await PH.rpc('exam_series_summary', { p_group: G }); } catch (_) { exSum = []; } exBy = {}; exSum.forEach((x) => (exBy[x.exam_name] = x)); }
   function dayState(iso) {
-    const ex = exams.filter((x) => x.exam_date === iso).sort((a, b) => exStart(a) - exStart(b));
-    if (ex.length) return { type: 'exam', ex };
-    if (series().some((s) => iso >= s.start && iso <= s.end)) return { type: 'examgap' };
     const hol = evOn(iso).find((e) => e.kind === 'holiday' || e.kind === 'college_leave');
     if (hol) return { type: 'off', title: hol.title };
     const list = ttDay(iso); return list.length ? { type: 'class', list } : { type: 'none' };
   }
-  function voteBlocks(n) {
-    return series().filter((s) => { const last = Math.max(...s.list.filter((x) => x.exam_date === s.end).map(exEnd)); return (s.end < today || (s.end === today && n >= last)) && daysBetween(s.end, today) <= 3; })
-      .map((s) => { const sm = exBy[s.name] || {}, mx = Math.max(1, ...VOTES.map((v) => sm[v[0]] || 0));
-        return `<div class="vote" data-ex="${esc(s.name)}"><div class="vt">⭐ How was ${esc(s.name)}?</div>${VOTES.map(([k, e, l]) => `<button class="vrow ${sm.my_rating === k ? 'on' : ''}" data-r="${k}" type="button"><span>${e} ${l}</span><i><u style="width:${((sm[k] || 0) / mx) * 100}%"></u></i><b>${sm[k] || 0}</b></button>`).join('')}</div>`; }).join('');
+  // exams that still need the class's opinion (shown on the Calendar card, not on the timetable)
+  function pendingVote(n) {
+    return series().find((s) => { const last = Math.max(...s.list.filter((x) => x.exam_date === s.end).map(exEnd)); return (s.end < today || (s.end === today && n >= last)) && daysBetween(s.end, today) <= 3 && !(exBy[s.name] && exBy[s.name].my_rating); });
   }
   function renderTT() {
-    const el = $('#ttBody'), n = nowMin(), live = (s) => s.type === 'class' || s.type === 'exam';
-    const over = (s) => (s.type === 'class' ? n >= Math.max(...s.list.map((x) => mins(x.end_time))) : n >= Math.max(...s.ex.map(exEnd)));
+    const el = $('#ttBody'), n = nowMin(), live = (s) => s.type === 'class';
+    const over = (s) => n >= Math.max(...s.list.map((x) => mins(x.end_time)));
     let st = dayState(today), label = 'Today', fut = false, note = '';
     if (!(live(st) && !over(st))) {
-      note = st.type === 'off' ? `🎉 ${esc(st.title)} · no classes today` : st.type === 'examgap' ? '📝 Exam time · no classes today' : st.type === 'none' ? 'No classes today' : st.type === 'exam' ? "Today's exams are done 👏" : 'Classes are over ✅';
+      note = st.type === 'off' ? `🎉 ${esc(st.title)} · no classes today` : st.type === 'none' ? 'No classes today' : 'Classes are over ✅';
       st = null;
       for (let k = 1; k <= 14; k++) { const d = addDays(today, k), s2 = dayState(d); if (live(s2)) { st = s2; label = k === 1 ? 'Tomorrow' : dayName(d); fut = true; break; } }
     }
     const noteH = note ? `<div class="ttnote">${note}</div>` : '';
     let sec1 = '', sec2 = '';
     if (st) {
-      const isEx = st.type === 'exam', items = isEx ? st.ex : st.list;
-      const S = (x) => (isEx ? exStart(x) : mins(x.start_time)), E = (x) => (isEx ? exEnd(x) : mins(x.end_time)), nm = (x) => x.subjects.name, tm = (x) => (isEx ? exTime(x) : t5(x.start_time) + '–' + t5(x.end_time));
+      const items = st.list, S = (x) => mins(x.start_time), E = (x) => mins(x.end_time), nm = (x) => x.subjects.name, tm = (x) => t5(x.start_time) + '–' + t5(x.end_time);
       let hero, tag;
-      if (fut) { hero = items[0]; tag = isEx ? 'FIRST EXAM' : 'FIRST CLASS'; }
+      if (fut) { hero = items[0]; tag = 'FIRST CLASS'; }
       else { const cur = items.find((x) => S(x) <= n && n < E(x)), nxt = items.find((x) => S(x) > n); hero = cur || nxt || items[0]; tag = cur ? 'NOW' : 'UP NEXT'; }
       const rest = items.filter((x) => x !== hero);
-      const lbl = fut ? esc(label) + (isEx ? "'s exams" : "'s classes") : isEx ? 'Exam today' : 'Today';
-      // ONE big card for the next class; the other subjects start below it (scroll down)
-      sec1 = `${noteH}<div class="ttlbl">${lbl}</div><div class="tthero"><span class="badge">${tag}</span><b>${esc(nm(hero))}</b><span class="tm">${tm(hero)}${isEx ? ' · All the best! 🍀' : ''}</span>${rest.length ? `<span class="more">${rest.length} more ▾</span>` : ''}</div>`;
-      sec2 = rest.length ? `<div class="ttlbl">${isEx ? 'Other exams' : 'Then'}</div><div class="ttg">${rest.map((x) => `<div class="ttc ${!fut && E(x) <= n ? 'done' : ''}"><b>${esc(nm(x))}</b><span>${tm(x)}</span></div>`).join('')}</div>${isEx && fut ? '<div class="small" style="margin-top:7px">📖 Prepare well!</div>' : ''}` : '';
+      const lbl = fut ? esc(label) + "'s classes" : 'Today';
+      sec1 = `${noteH}<div class="ttlbl">${lbl}</div><div class="tthero"><span class="badge">${tag}</span><b>${esc(nm(hero))}</b><span class="tm">${tm(hero)}</span>${rest.length ? `<span class="more">${rest.length} more ▾</span>` : ''}</div>`;
+      sec2 = rest.length ? `<div class="ttlbl">Then</div><div class="ttg">${rest.map((x) => `<div class="ttc ${!fut && E(x) <= n ? 'done' : ''}"><b>${esc(nm(x))}</b><span>${tm(x)}</span></div>`).join('')}</div>` : '';
     } else sec1 = noteH;
-    const body = (sec1 ? `<div class="ttsec1">${sec1}</div>` : '') + (sec2 || voteBlocks(n) ? `<div class="ttsec2">${sec2}${voteBlocks(n)}</div>` : '');
+    const body = (sec1 ? `<div class="ttsec1">${sec1}</div>` : '') + (sec2 ? `<div class="ttsec2">${sec2}</div>` : '');
     el.innerHTML = body || '<div class="muted small">No classes.</div>'; fitSec(el);
   }
-  $('#ttBody').addEventListener('click', (e) => { const b = e.target.closest('.vrow'); if (!b) return; e.stopPropagation();
-    guard(async () => { await PH.rpc('vote_exam_series', { p_group: G, p_exam_name: b.closest('.vote').dataset.ex, p_rating: b.dataset.r }); await loadExSum(); renderTT(); renderCalTile(); PH.toast('Thanks for your opinion ✓', 'success'); }); });
+  // vote on how an exam was (Calendar card)
+  $('#calBody').addEventListener('click', (e) => { const b = e.target.closest('.vb'); if (!b) return; e.stopPropagation();
+    guard(async () => { await PH.rpc('vote_exam_series', { p_group: G, p_exam_name: b.closest('.cv').dataset.ex, p_rating: b.dataset.r }); await loadExSum(); renderCalTile(); PH.toast('Thanks for your opinion ✓', 'success'); }); });
   $('#tTT').onclick = () => {
     let d = Math.min(6, isoDow(today));
     const s = PH.sheet(`<div class="row between"><h2>Time table</h2>${A.isStaff ? '<a class="btn small" href="timetable.html">📸 Update</a>' : ''}</div><div class="chips" id="ttDays" style="margin:12px 0"></div><div id="ttList" class="stack"></div>`);
@@ -405,9 +407,9 @@
   const statusDur = (it) => (it.kind === 'video' ? Math.min(31, (it.duration_s || 15) + 1) * 1000 : it.kind === 'voice' ? Math.min(31, (it.duration_s || 10) + 1) * 1000 : it.kind === 'music' ? 20000 : 5000);
   const plain = (it) => (it.kind === 'text' ? it.text : it.kind === 'voice' ? '🎙️ Voice status' : it.kind === 'video' ? 'Video status' : it.kind === 'music' ? '🎵 ' + (it.link_title || it.link_provider || 'Music') : it.caption || '📷 Photo');
   function previewHtml(c) {
-    const it = c.it, txt = it.kind === 'text', img = it.kind === 'image';
+    const it = c.it, txt = it.kind === 'text', img = it.kind === 'image' || (it.kind === 'video' && !!it.image_path);
     const bg = txt ? `style="background:${SK.bgCss(it.bg)};${SK.fontCss(it.font)}"` : it.kind === 'video' ? 'style="background:linear-gradient(135deg,#1b1b2f,#3a3a5c)"' : it.kind === 'voice' ? 'style="background:linear-gradient(135deg,#ff5fa2,#7c6cff)"' : it.kind === 'music' ? 'style="background:linear-gradient(135deg,#1b1b2f,#3a3a5c)"' : '';
-    const inner = txt ? `<div class="stt">${esc(it.text).slice(0, 110)}</div>` : img ? '<div class="stbg"></div><img class="stfg" alt="" />'
+    const inner = txt ? `<div class="stt">${esc(it.text).slice(0, 110)}</div>` : img ? '<div class="stbg"></div><img class="stfg" alt="" />' + (it.kind === 'video' ? '<span class="vplay">▶</span>' : '')
       : it.kind === 'video' ? `<div class="stt"><div>${PH.ICON('camera', 34)}</div><div style="font-size:12.5px">Video status</div></div>` : it.kind === 'voice' ? '<div class="stt" style="font-size:38px">🎙️<div style="font-size:12.5px">Voice status</div></div>' : `<div class="stt"><div style="font-size:34px">🎵</div><div style="font-size:12.5px">${esc((it.link_title || it.link_provider || 'Music').slice(0, 60))}</div></div>`;
     return `<div class="stprev fade-in ${c.unseen ? 'unseen' : ''}" ${bg} data-p="${img ? esc(it.image_path) : ''}" data-f="${esc(it.filter || 'none')}">${inner}
       <div class="who">${PH.avatarHtml(c.u.name, c.u.avatar_path, 20)}<span>${c.mine ? 'My status' : esc(c.u.name)}</span></div></div>`;
@@ -439,8 +441,8 @@
     function show() {
       cancelAnimationFrame(raf); stopAudio(); elapsed = 0; const U = feed[u], it = U.items[i]; DUR = statusDur(it);
       const bg = it.kind === 'text' ? `background:${SK.bgCss(it.bg)};${SK.fontCss(it.font)}` : it.kind === 'voice' ? 'background:linear-gradient(135deg,#ff5fa2,#7c6cff)' : it.kind === 'music' ? 'background:linear-gradient(135deg,#1b1b2f,#3a3a5c)' : '';
-      const body = it.kind === 'text' ? `<div class="t">${esc(it.text)}</div>` : it.kind === 'voice' ? `<div class="sv-voice"><div class="mic">🎙️</div><b>Voice status · ${it.duration_s || ''}s</b></div>` : it.kind === 'music' ? SK.musicHtml(it) : it.kind === 'video' ? '<video playsinline controls style="width:100%;height:100%;object-fit:contain;background:#000"></video>' : '<img alt="" />';
-      const songChip = it.link_url && it.kind !== 'music' ? `<button type="button" class="sv-songchip" id="svSong">♪ ${esc(it.link_title || it.link_provider || 'Song')}</button>` : '';
+      const body = it.kind === 'text' ? `<div class="t">${esc(it.text)}</div>` : it.kind === 'voice' ? `<div class="sv-voice"><div class="mic">🎙️</div><b>Voice status · ${it.duration_s || ''}s</b></div>` : it.kind === 'music' ? SK.musicHtml(it, true) : it.kind === 'video' ? '<video playsinline controls style="width:100%;height:100%;object-fit:contain;background:#000"></video>' : '<img alt="" />';
+      const songChip = it.link_url && it.kind !== 'music' ? `<div class="sv-songbox">${SK.musicHtml(it, true)}</div>` : '';
       const men = (it.mentions || []).map((id) => nameOf[id]).filter(Boolean);
       const cap = it.kind === 'image' || it.kind === 'music' || it.kind === 'video' || it.link_url ? it.caption : null;
       ov.innerHTML = `<div class="sv-bars">${U.items.map((_, k) => `<i><b style="width:${k < i ? 100 : 0}%"></b></i>`).join('')}</div>
@@ -452,8 +454,7 @@
         <div class="sv-tap l"></div><div class="sv-tap r"></div>`;
       ov.classList.toggle('rp', !U.mine);
       PH.fillAvatars(ov);
-      if (it.kind === 'video') PH.signedUrl('status-media', it.video_path).then((url) => { const v = ov.querySelector('.sv-body video'); if (v && url) { v.src = url; v.play().catch(() => {}); } });
-      { const onPlay = () => { paused = true; }; document.addEventListener('sk-music-play', onPlay, { once: true }); }
+      if (it.kind === 'video') PH.signedUrl('status-media', it.video_path).then((url) => { const v = ov.querySelector('.sv-body video'); if (v && url) { v.src = url; v.setAttribute('autoplay', ''); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } });
       { const sb = ov.querySelector('#svSong'); if (sb) sb.onclick = () => { paused = true; const box = document.createElement('div'); box.className = 'sv-songbox'; box.innerHTML = SK.musicHtml(it) + '<button type="button" class="btn small ghost" id="svSongX" style="margin-top:8px">Close</button>'; sb.replaceWith(box); box.querySelector('#svSongX').onclick = () => { box.remove(); paused = false; }; }; }
       if (it.kind === 'image') PH.signedUrl('status-media', it.image_path).then((url) => { const im = ov.querySelector('.sv-body img'); if (im && url) { im.src = url; im.style.filter = FILT[it.filter] || 'none'; } });
       if (it.audio_path) PH.signedUrl('status-media', it.audio_path).then((url) => { if (url && !closed) { audio = new Audio(url); audio.loop = it.kind !== 'voice'; audio.play().catch(() => {}); } });
@@ -517,8 +518,14 @@
     tile.classList.toggle('has-sp', sp.length > 0); if (em) tile.style.setProperty('--c', em.fest ? '#ffb547' : '#3ba9ff');
     tile.querySelectorAll(':scope > .emblem').forEach((n) => n.remove());
     if (em) { const s = document.createElement('span'); s.className = 'emblem' + (em.e === '🪔' ? ' flick' : ''); s.textContent = em.e; tile.insertBefore(s, tile.firstChild); }
-    // first page: the date, today's special day and its faint symbol.  Scroll down: Exams / Holidays / College programs (swipe sideways)
-    $('#calBody').innerHTML = `<div class="calsec1"><div class="muted small">${esc(d.toLocaleDateString('en-IN', { weekday: 'long' }))}</div><div class="big">${d.getDate()}</div><div style="font-weight:700">${esc(d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }))}</div>${sp.length ? `<div class="calsp">${sp.slice(0, 2).map((x) => esc(x.t)).join(' · ')}</div>` : ''}<span class="calmore">Exams · Holidays · Programs ▾</span></div><div class="calsec2">${agenda()}</div>`;
+    const n = nowMin(), todayEx = exams.filter((x) => x.exam_date === today).sort((a, b) => exStart(a) - exStart(b)), pv = pendingVote(n);
+    const exChip = (tag, x, msg) => `<div class="exchip"><span class="badge">${tag}</span><b>${esc(x.subjects.name)}</b><span class="dt">${exTime(x)}</span><em>${msg}</em></div>`;
+    let chip = '';
+    if (pv) chip = `<div class="cv" data-ex="${esc(pv.name)}"><div class="vt">⭐ How was ${esc(pv.name)}?</div><div class="vgrid">${VOTES.map(([k, e, l]) => `<button class="vb" data-r="${k}" type="button"><span>${e}</span><small>${l}</small></button>`).join('')}</div></div>`;
+    else if (todayEx.length) { const cur = todayEx.find((x) => exStart(x) <= n && n < exEnd(x)), nxt = todayEx.find((x) => exStart(x) > n);
+      chip = cur ? exChip('NOW', cur, 'All the best! 🍀') : nxt ? exChip("TODAY'S EXAM", nxt, exStart(nxt) >= 12 * 60 ? 'Afternoon exam · prepare well! 📖' : 'All the best! 🍀') : '<div class="exchip"><em>Today\'s exam is done 👏</em></div>'; }
+    // first page: the date, today's special day and its faint symbol (or today's exam / the vote).  Scroll down: Exams / Holidays / College programs
+    $('#calBody').innerHTML = chip ? `<div class="calsec1"><div class="muted small">${esc(d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }))}</div>${chip}<span class="calmore">Exams · Holidays · Programs ▾</span></div><div class="calsec2">${agenda()}</div>` : `<div class="calsec1"><div class="muted small">${esc(d.toLocaleDateString('en-IN', { weekday: 'long' }))}</div><div class="big">${d.getDate()}</div><div style="font-weight:700">${esc(d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }))}</div>${sp.length ? `<div class="calsp">${sp.slice(0, 2).map((x) => esc(x.t)).join(' · ')}</div>` : ''}<span class="calmore">Exams · Holidays · Programs ▾</span></div><div class="calsec2">${agenda()}</div>`;
     fitSec($('#calBody'));
   }
   // Exams, Holidays and College programs: each is a sideways row of full-width chips (special days are NOT mixed in here)
@@ -659,7 +666,7 @@
 
   // =============== START ===============
   try { await loadData(); } catch (e) { PH.toast(e.message, 'error'); }
-  await loadExSum(); renderCalTile(); renderTT(); setInterval(renderTT, 30000); setInterval(() => loadExSum().then(() => { renderTT(); renderCalTile(); }), 300000);
+  await loadExSum(); renderCalTile(); renderTT(); setInterval(() => { renderTT(); renderCalTile(); }, 30000); setInterval(() => loadExSum().then(() => { renderTT(); renderCalTile(); }), 300000);
   guard(renderNoticeTile); guard(async () => { await loadMembers(); await loadFeed(); });
   guard(() => Promise.all([renderThought(), renderGK()]));
   async function restartPrompt() {

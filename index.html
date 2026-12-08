@@ -40,7 +40,7 @@
       const open = async () => {
         let ctx; try { ctx = await PH.context(true); } catch (_) { ctx = PH.lastCtx(); }
         if (!ctx) { if (!navigator.onLine) return retryOnline(); say('Connecting…'); return setTimeout(open, 3000); }
-        go(ctx.group ? 'home.html' : 'register.html');
+        const r = ctx.group && PH.takeResume ? PH.takeResume() : null; go(ctx.group ? (r && /^[a-z\-]+\.html$/.test(r.u) ? r.u + (r.c ? '?open=' + r.c : '') : 'home.html') : 'register.html');
       };
       open();
     })();

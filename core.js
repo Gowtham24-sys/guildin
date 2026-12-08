@@ -108,7 +108,7 @@
   ];
   PH.nav = (active) => {
     const nav = document.createElement('nav');
-    nav.className = 'bottom-nav';
+    nav.className = 'bottom-nav'; document.querySelectorAll('.ph-back').forEach((x) => x.remove()); document.body.classList.remove('has-ph-back');
     nav.innerHTML = NAV.map((n) => `<a href="${n.href}" class="${n.id === active ? 'on' : ''}"><span class="ic">${n.icon}</span><span>${n.label}</span></a>`).join('');
     document.body.appendChild(nav);
   };
@@ -212,7 +212,7 @@
   document.addEventListener('DOMContentLoaded', () => { fixArrows(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && fixArrows(n)))).observe(document.body, { childList: true, subtree: true }); });
   PH.backBtn = () => {
     const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    if (['home.html', 'index.html', 'register.html', 'chat.html', 'delete-account.html', ''].includes(page)) return;
+    if (['home.html', 'index.html', 'register.html', 'chat.html', 'delete-account.html', 'attendance.html', 'study.html', 'tests.html', 'games.html', 'profile.html', ''].includes(page)) return;
     if (document.querySelector('.bottom-nav, .ph-back, .back, [data-back], #back')) return;
     if ([...document.querySelectorAll('a')].some((a) => /^\s*←/.test(a.textContent))) return;
     const b = document.createElement('button'); b.className = 'ph-back'; b.type = 'button'; b.setAttribute('aria-label', 'Back'); b.innerHTML = PH.ARROW;
@@ -222,12 +222,56 @@
   // run after the page has drawn (pages call PH.nav() during their own start-up)
   window.addEventListener('load', () => setTimeout(PH.backBtn, 400));
 
+  PH.markResume = (url, c) => { try { localStorage.setItem('ph_resume', JSON.stringify({ u: url || location.pathname.split('/').pop(), c: c || '', t: Date.now() })); } catch (_) {} };
+  PH.takeResume = () => { try { const r = JSON.parse(localStorage.getItem('ph_resume') || 'null'); localStorage.removeItem('ph_resume'); return r && Date.now() - r.t < 4 * 60000 ? r : null; } catch (_) { return null; } };
+
+  // ---------- photo editor: crop (free or fixed shape), rotate, flip.  Resolves with a JPEG blob, or null when cancelled ----------
+  PH.cropEditor = (file, opts) => new Promise((resolve) => {
+    opts = Object.assign({ title: 'Edit photo', max: 1800 }, opts || {});
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); PH.toast('Could not open that photo', 'error'); resolve(null); };
+    img.onload = () => {
+      const iw = img.naturalWidth, ih = img.naturalHeight, k0 = Math.min(1, opts.max / Math.max(iw, ih));
+      const base = document.createElement('canvas'); base.width = Math.round(iw * k0); base.height = Math.round(ih * k0); base.getContext('2d').drawImage(img, 0, 0, base.width, base.height); URL.revokeObjectURL(url);
+      let rot = 0, flip = false, asp = 'free', work = base, fr = { x: 0, y: 0, w: 100, h: 100 }, S = 1, cw = 0, ch = 0;
+      const ov = document.createElement('div'); ov.className = 'ph-crop ce';
+      ov.innerHTML = `<div class="pc-top"><button type="button" class="pc-x" id="ceNo">Cancel</button><b>${opts.title}</b><span></span></div><div class="pc-stage" id="ceSt"><canvas id="ceCv"></canvas><div class="ce-fr" id="ceFr"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+        <div class="ce-tools"><button type="button" id="ceRot" aria-label="Rotate">${PH.ICON('rotate', 22)}</button><button type="button" id="ceFlip" aria-label="Flip">${PH.ICON('flip', 22)}</button><div class="ce-asp" id="ceAsp">${[['free', 'Free'], ['orig', 'Original'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['16:9', '16:9'], ['9:16', '9:16']].map(([v, l]) => `<button type="button" data-a="${v}" class="${v === asp ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="pc-bar"><span class="grow muted small">Drag the corners to crop</span><button type="button" class="btn" id="ceOk">Done</button></div>`;
+      document.body.appendChild(ov); const st = ov.querySelector('#ceSt'), cv = ov.querySelector('#ceCv'), fe = ov.querySelector('#ceFr');
+      const makeWork = () => { const sw = base.width, sh = base.height, odd = rot % 2 === 1, c = document.createElement('canvas'); c.width = odd ? sh : sw; c.height = odd ? sw : sh; const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate((rot * Math.PI) / 2); if (flip) g.scale(-1, 1); g.drawImage(base, -sw / 2, -sh / 2); return c; };
+      const ratio = () => (asp === 'free' ? 0 : asp === 'orig' ? work.width / work.height : (() => { const [a, b] = asp.split(':').map(Number); return a / b; })());
+      const paint = () => { fe.style.cssText = `left:${cv.offsetLeft + fr.x}px;top:${cv.offsetTop + fr.y}px;width:${fr.w}px;height:${fr.h}px`; };
+      const fit = () => { const r = st.getBoundingClientRect(); S = Math.min((r.width - 24) / work.width, (r.height - 24) / work.height); cw = Math.round(work.width * S); ch = Math.round(work.height * S); cv.width = work.width; cv.height = work.height; cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.style.left = (r.width - cw) / 2 + 'px'; cv.style.top = (r.height - ch) / 2 + 'px'; cv.getContext('2d').drawImage(work, 0, 0); };
+      const reset = () => { const a = ratio(); let w = cw, h = ch; if (a) { if (w / h > a) w = h * a; else h = w / a; } else { w = cw * 0.9; h = ch * 0.9; } fr = { x: (cw - w) / 2, y: (ch - h) / 2, w, h }; paint(); };
+      const redo = (keep) => { work = makeWork(); fit(); if (keep) { fr.x = Math.min(fr.x, cw - 60); fr.y = Math.min(fr.y, ch - 60); fr.w = Math.min(fr.w, cw); fr.h = Math.min(fr.h, ch); paint(); } else reset(); };
+      redo(false);
+      let drag = null; const MIN = 60;
+      fe.addEventListener('pointerdown', (e) => { fe.setPointerCapture(e.pointerId); drag = { kind: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, f: { ...fr } }; });
+      fe.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, f = drag.f;
+        if (drag.kind === 'move') { fr.x = Math.max(0, Math.min(cw - f.w, f.x + dx)); fr.y = Math.max(0, Math.min(ch - f.h, f.y + dy)); }
+        else { let x1 = f.x, y1 = f.y, x2 = f.x + f.w, y2 = f.y + f.h; const kd = drag.kind;
+          if (kd.includes('w')) x1 = Math.max(0, Math.min(x2 - MIN, f.x + dx)); if (kd.includes('e')) x2 = Math.min(cw, Math.max(x1 + MIN, f.x + f.w + dx)); if (kd.includes('n')) y1 = Math.max(0, Math.min(y2 - MIN, f.y + dy)); if (kd.includes('s')) y2 = Math.min(ch, Math.max(y1 + MIN, f.y + f.h + dy));
+          const a = ratio(); if (a) { let w = x2 - x1, h = w / a; if (kd.includes('n')) { y1 = y2 - h; if (y1 < 0) { y1 = 0; h = y2; w = h * a; if (kd.includes('w')) x1 = x2 - w; else x2 = x1 + w; } } else { y2 = y1 + h; if (y2 > ch) { y2 = ch; h = y2 - y1; w = h * a; if (kd.includes('w')) x1 = x2 - w; else x2 = x1 + w; } } }
+          fr = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }; }
+        paint(); });
+      const up = () => { drag = null; }; fe.addEventListener('pointerup', up); fe.addEventListener('pointercancel', up);
+      ov.querySelector('#ceRot').onclick = () => { rot = (rot + 1) % 4; redo(false); };
+      ov.querySelector('#ceFlip').onclick = () => { flip = !flip; redo(true); };
+      ov.querySelector('#ceAsp').onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; asp = b.dataset.a; ov.querySelectorAll('#ceAsp button').forEach((x) => x.classList.toggle('on', x === b)); reset(); };
+      const done = (b) => { ov.remove(); resolve(b); };
+      ov.querySelector('#ceNo').onclick = () => done(null);
+      ov.querySelector('#ceOk').onclick = () => { const sx = fr.x / S, sy = fr.y / S, sw = fr.w / S, sh = fr.h / S, k = Math.min(1, opts.max / Math.max(sw, sh)), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(sw * k)); o.height = Math.max(1, Math.round(sh * k)); o.getContext('2d').drawImage(work, sx, sy, sw, sh, 0, 0, o.width, o.height); o.toBlob((b) => done(b), 'image/jpeg', 0.9); };
+    };
+    img.src = url;
+  });
+
   // ---------- plain line icons (one colour, like WhatsApp) ----------
   const ICONS = {
     text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     layout: '<rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>', checksq: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', clip: '<path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.5-7.5"/>', smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.4 2 2 3.5 2s2.6-.6 3.5-2M9 9.5h.01M15 9.5h.01"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', group: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.2 4.5 2 4.5 4.9"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>', reply: '<path d="M9 7L4 12l5 5M4 12h9a7 7 0 017 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', send: '<path d="M3 11.5L21 3l-6 18-3.5-7.5z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-4 8"/>',
+rotate: '<path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3"/>', flip: '<path d="M12 3v18M8 7L3 12l5 5V7zM16 7l5 5-5 5V7z"/>',     x: '<path d="M6 6l12 12M18 6L6 18"/>', checksq: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', clip: '<path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.5-7.5"/>', smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.4 2 2 3.5 2s2.6-.6 3.5-2M9 9.5h.01M15 9.5h.01"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', group: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.7.2 4.5 2 4.5 4.9"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>', reply: '<path d="M9 7L4 12l5 5M4 12h9a7 7 0 017 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', send: '<path d="M3 11.5L21 3l-6 18-3.5-7.5z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-4 8"/>',
     gallery: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>', doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>'
   };
   PH.ICON = (name, size) => `<svg viewBox="0 0 24 24" width="${size || 24}" height="${size || 24}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;

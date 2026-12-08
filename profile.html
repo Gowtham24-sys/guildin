@@ -55,6 +55,7 @@
   let p = A.ctx.profile;
 
   const [members, plc] = await Promise.all([PH.rpc('group_members_public', { p_group: G }), PH.rpc('my_placements', { p_group: G }).catch(() => null)]);
+  const ovr = await PH.rpc('game_overall_rank', { p_group: G }).catch(() => null);
   const ROLE = { admin: 'Admin', cr1: 'CR 1', cr2: 'CR 2', student: 'Student' };
   const GN = { hand_cricket: ['🏏', 'Hand Cricket'], hangman: ['🪢', 'Hangman'], sos: ['✍️', 'SOS'], bingo: ['🎱', 'Bingo'], tic_tac_toe: ['❌', 'Tic-Tac-Toe'], connect_four: ['🔴', 'Connect Four'], chess: ['♞', 'Chess'], uno: ['🃏', 'Uno'], dots_boxes: ['🔲', 'Dots & Boxes'] };
   const rk = (r, unit) => (r && r.rank != null ? `<b>#${r.rank}</b><div class="muted small">of ${r.total}${unit && r.score != null ? ' · ' + r.score + unit : ''}</div>` : '<div class="muted small">No data yet</div>');
@@ -100,8 +101,7 @@
         ${plc ? `<div class="plc"><div class="ic">📅</div><div><b>Attendance</b><div class="muted small">Overall percentage</div></div><div class="rk">${rk(plc.attendance, '%')}</div></div>
         <div class="plc"><div class="ic">❤️</div><div><b>Likes & GK answers</b><div class="muted small">Community activity</div></div><div class="rk">${rk(plc.engagement, ' pts')}</div></div>
         <div class="plc"><div class="ic">🧠</div><div><b>Test performance</b><div class="muted small">Weekly test average</div></div><div class="rk">${rk(plc.tests, '%')}</div></div>
-        <div class="plc"><div class="ic">🎮</div><div class="grow"><b>Relax zone</b><div class="muted small">Rank in each game</div></div></div>
-        ${Object.entries(GN).map(([k, [em, n]]) => { const r = plc.games && plc.games[k]; return `<div class="plc" style="padding-left:54px"><span>${em} ${n}</span><div class="rk">${r ? `<b>#${r.rank}</b><div class="muted small">${r.wins} wins</div>` : '<span class="muted small">—</span>'}</div></div>`; }).join('')}` : '<div class="muted small">Placements will appear here.</div>'}</div>
+        <div class="plc"><div class="ic">🎮</div><div><b>Games</b><div class="muted small">Overall placement in all games</div></div><div class="rk">${ovr && ovr.rank != null ? `<b>#${ovr.rank}</b><div class="muted small">of ${ovr.total} · avg rank ${ovr.avg}</div>` : (() => { const rs = Object.values(plc.games || {}).filter((x) => x && x.rank != null).map((x) => x.rank); return rs.length ? `<b>~${(rs.reduce((a, c) => a + c, 0) / rs.length).toFixed(1)}</b><div class="muted small">average rank</div>` : '<div class="muted small">No data yet</div>'; })()}</div></div>` : '<div class="muted small">Placements will appear here.</div>'}</div>
       ${A.isStaff && A.group.invite_code ? `<div class="card"><div class="muted small">Invite code</div><div style="font-size:26px;font-weight:800;letter-spacing:6px;margin:4px 0">${esc(A.group.invite_code)}</div><div class="row"><button class="btn ghost small" id="cp">Copy</button><button class="btn small" id="sh">Share on WhatsApp</button></div></div>` : ''}
       ${A.isStaff ? `<div class="card stack"><h3>Admin tools</h3>${A.isAdmin ? '<button class="btn ghost" id="set">⚙️ Group settings</button>' : ''}<button class="btn ghost" id="rmMem">🚪 Remove members</button>${A.isAdmin ? reel() : ''}</div>` : ''}
       <div class="card"><div class="row"><div class="grow"><b>Notifications</b><div class="muted small" id="npState">Phone alerts for messages, games, tests and notices</div></div><input type="checkbox" class="sw" id="npSw"></div></div>

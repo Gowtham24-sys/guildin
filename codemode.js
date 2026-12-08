@@ -136,10 +136,16 @@
       <button class="cm-opt" id="oPhoto" type="button"><span class="ico">${PH.ICON('camera', 26)}</span><div><b>Upload a photo</b><small>Handwritten or typed code</small></div></button>
       <button class="cm-opt" id="oType" type="button"><span class="ico">${ic('code', 26)}</span><div><b>Type or paste code</b><small>Use your laptop or phone keyboard</small></div></button>
       <h3 class="cm-h">Saved code</h3><div id="cmList"><p class="muted small">Loading…</p></div>
-      <input type="file" id="fCam" accept="image/*" capture="environment" hidden /><input type="file" id="fGal" accept="image/*" hidden />`;
+`;
     $('#oType').onclick = () => viewEditor();
-    $('#oPhoto').onclick = () => { const s = PH.sheet(`<h2 class="hrow">${PH.ICON('camera', 22)} Add a photo</h2><p class="muted small" style="margin:4px 0 12px">Keep the whole code in the photo, in good light, and hold the phone steady.</p><div class="tgrid"><button data-a="cam"><span>${PH.ICON('camera', 28)}</span>Take photo</button><button data-a="gal"><span>${PH.ICON('gallery', 28)}</span>Gallery</button></div>`); s.el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; s.close(); $(b.dataset.a === 'cam' ? '#fCam' : '#fGal').click(); }; };
-    $('#fCam').onchange = $('#fGal').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) fromPhoto(f); };
+    $('#oPhoto').onclick = () => {
+      const sh = PH.sheet(`<h2 class="hrow">${PH.ICON('camera', 22)} Add a photo</h2><p class="muted small" style="margin:4px 0 12px">Keep the whole code in the photo, in good light, and hold the phone steady.</p>
+        <div class="tgrid"><button data-a="cam" type="button"><span>${PH.ICON('camera', 28)}</span>Take photo</button><label><input type="file" accept="image/*" id="fGal"><span>${PH.ICON('gallery', 28)}</span>Gallery</label></div>`);
+      sh.el.querySelector('[data-a="cam"]').onclick = async () => { sh.close(); const b = await camShot(); if (b) fromPhoto(b); else PH.toast('The camera could not start. Please use Gallery.', 'info'); };
+      const gi = sh.el.querySelector('#fGal');
+      gi.onclick = () => PH.markResume('tests.html', 'codemode');            // if the phone closes the app while the gallery is open, we come back here
+      gi.onchange = () => { try { localStorage.removeItem('ph_resume'); } catch (_) {} const f = gi.files[0]; sh.close(); if (f) fromPhoto(f); };
+    };
     PH.rpc('code_list').then((a) => {
       const box = $('#cmList'); if (!box) return;
       box.innerHTML = a && a.length ? a.map((x) => `<div class="cm-sv" data-id="${x.id}"><div class="grow"><b>${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${x.errors} errors${x.has_algorithm ? ' · algorithm' : ''}${x.has_flowchart ? ' · flowchart' : ''}</small></div><button class="cm-ib" data-del="${x.id}" aria-label="Delete">${ic('trash', 18)}</button></div>`).join('') : '<p class="muted small">Nothing saved yet.</p>';
@@ -167,14 +173,30 @@
     $('#cmGo').onclick = go; setTimeout(() => tx.focus(), 150);
   }
 
+  async function camShot() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+    let facing = 'environment', stream = null;
+    const start = async (v) => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); v.srcObject = stream; await v.play().catch(() => {}); };
+    const c = document.createElement('div'); c.className = 'cm-cam';
+    c.innerHTML = `<video playsinline muted autoplay></video><div class="cb"><button type="button" id="cX" aria-label="Close">${PH.ICON('x', 24)}</button><button type="button" id="cS" class="shut" aria-label="Take photo"></button><button type="button" id="cF" aria-label="Switch camera">${PH.ICON('rotate', 24)}</button></div>`;
+    document.body.appendChild(c); const v = c.querySelector('video');
+    try { await start(v); } catch (e) { c.remove(); return null; }
+    return new Promise((res) => {
+      const end = (b) => { if (stream) stream.getTracks().forEach((t) => t.stop()); c.remove(); res(b); };
+      c.querySelector('#cX').onclick = () => end(null);
+      c.querySelector('#cF').onclick = async () => { facing = facing === 'environment' ? 'user' : 'environment'; try { await start(v); } catch (_) { PH.toast('Could not switch the camera', 'error'); } };
+      c.querySelector('#cS').onclick = () => { const w = v.videoWidth || 1280, h = v.videoHeight || 720, cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(v, 0, 0, w, h); cv.toBlob((b) => end(b), 'image/jpeg', 0.92); };
+    });
+  }
   async function fromText(code, lang) {
     const done = busy('Checking your code…');
     try { const r = await ask({ task: 'check', code_text: code, language: lang }); done(); accept(r, 'text', code.split('\n')); }
     catch (e) { done(); PH.toast(e.message, 'error'); }
   }
   async function fromPhoto(file) {
+    const cropped = await PH.cropEditor(file, { title: 'Crop to your code' }); if (!cropped) return;
     let done = busy('Preparing your photo…'), p;
-    try { p = await prepImage(file); } catch (e) { done(); return PH.toast('Could not open that photo. Try another one.', 'error'); }
+    try { p = await prepImage(cropped); } catch (e) { done(); return PH.toast('Could not open that photo. Try another one.', 'error'); }
     done();
     if (p.blurry) { const go = await new Promise((res) => { const s = PH.sheet(`<h2>This photo looks blurry</h2><p class="muted" style="margin:6px 0 14px;line-height:1.45">The AI reads best from a sharp photo with good light. Retake it if you can.</p><div class="stack"><button class="btn" id="rt" type="button">Retake photo</button><button class="btn ghost" id="ua" type="button">Use this photo anyway</button></div>`); s.el.querySelector('#rt').onclick = () => { s.close(); res(false); }; s.el.querySelector('#ua').onclick = () => { s.close(); res(true); }; }); if (!go) return $('#oPhoto') && $('#oPhoto').click(); }
     done = busy('Reading your code…');
@@ -269,8 +291,13 @@
   .cm-act { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0 6px; flex-wrap: wrap; } .cm-act .btn { width: auto; display: inline-flex; align-items: center; gap: 8px; }
   .cm-card { border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 14px; margin-top: 14px; } .cm-steps { padding-left: 4px; list-style: none; display: grid; gap: 7px; } .cm-steps li { font-size: 14px; line-height: 1.45; }
   .cm-flow { margin-top: 10px; overflow: auto; border-radius: 12px; background: #fff; max-height: 70vh; } .cm-flow svg { display: block; }
+  .tgrid label { display: grid; justify-items: center; gap: 6px; padding: 14px 6px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: 13px; cursor: pointer; position: relative; color: var(--text); }
+  .tgrid label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .tgrid label span svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .cm-cam { position: fixed; inset: 0; z-index: 9500; background: #000; display: flex; flex-direction: column; } .cm-cam video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
+  .cm-cam .cb { display: flex; justify-content: space-around; align-items: center; padding: 18px 10px calc(22px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.7); } .cm-cam .cb button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; display: grid; place-items: center; cursor: pointer; } .cm-cam .cb button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .cm-cam .cb .shut { width: 70px; height: 70px; background: #fff; border: 5px solid rgba(255,255,255,.5); background-clip: padding-box; }
   .cm-busy { position: absolute; inset: 0; z-index: 5; background: rgba(8,8,18,.82); display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--text); font-weight: 700; } .cm-busy .sp { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top-color: var(--accent2); animation: cmSp .9s linear infinite; } @keyframes cmSp { to { transform: rotate(360deg); } }
-  .cm-fab { position: fixed; left: 16px; bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--card-solid, #171730); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 10px 24px -10px rgba(0,0,0,.7); }
+  .cm-fab { position: fixed; left: 16px; bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,.28); background: linear-gradient(135deg, #8d939d, #656b75); color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 10px 24px -10px rgba(0,0,0,.7); }
   `;
   // the "Code mode" button, bottom left of the Tests page
   function mountButton() {
@@ -278,5 +305,6 @@
     const css = Object.assign(document.createElement('style'), { id: 'cmCss', textContent: CSS }); document.head.appendChild(css);
     const b = document.createElement('button'); b.id = 'codeBtn'; b.type = 'button'; b.className = 'cm-fab'; b.innerHTML = `${ic('code', 20)} Code mode`; b.onclick = open; document.body.appendChild(b);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountButton); else mountButton();
+  const autoOpen = () => { try { if (new URLSearchParams(location.search).get('open') === 'codemode') { history.replaceState(null, '', location.pathname); open(); } } catch (_) {} };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { mountButton(); autoOpen(); }); else { mountButton(); autoOpen(); }
 })();

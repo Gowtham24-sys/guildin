@@ -197,3 +197,12 @@ body.has-ph-back .app > header:first-child { padding-left: 50px; }
 .ph-modal-lock { position: fixed; inset: 0; z-index: 10000; background: rgba(5,5,14,.88); display: grid; place-items: center; padding: 22px; }
 .ph-modal-lock .box { width: min(420px, 100%); background: var(--card-solid, #171730); border: 1px solid var(--line); border-radius: 24px; padding: 22px; text-align: center; }
 .ph-modal-lock h2 { font-size: 20px; margin-bottom: 8px; } .ph-modal-lock p { color: var(--text); line-height: 1.45; margin-bottom: 6px; } .ph-modal-lock p.sm { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+
+/* photo editor */
+.ce .pc-stage { position: relative; }
+.ce canvas { position: absolute; }
+.ce-fr { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); touch-action: none; cursor: move; }
+.ce-fr i { position: absolute; width: 26px; height: 26px; border: 0 solid #fff; }
+.ce-fr i[data-h="nw"] { left: -4px; top: -4px; border-width: 4px 0 0 4px; } .ce-fr i[data-h="ne"] { right: -4px; top: -4px; border-width: 4px 4px 0 0; } .ce-fr i[data-h="sw"] { left: -4px; bottom: -4px; border-width: 0 0 4px 4px; } .ce-fr i[data-h="se"] { right: -4px; bottom: -4px; border-width: 0 4px 4px 0; }
+.ce-tools { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; } .ce-tools > button { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; flex: none; cursor: pointer; }
+.ce-asp { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; } .ce-asp::-webkit-scrollbar { display: none; } .ce-asp button { flex: none; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; border-radius: 99px; padding: 8px 13px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .ce-asp button.on { background: var(--accent); border-color: transparent; }

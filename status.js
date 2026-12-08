@@ -61,20 +61,16 @@ window.StatusKit = (() => {
   const appPicker = (compact) => `<div class="sk-apps ${compact ? 'sm' : ''}">${APPS.map(([n, u]) => `<a class="sk-app" href="${u}" target="_blank" rel="noopener" aria-label="Open ${n}">${logo(n, compact ? 34 : 44)}<span>${n}</span></a>`).join('')}</div>
     <p class="sk-note">1. Tap your music app and find the song.<br>2. Tap <b>Share</b> and copy the link.<br>3. Come back here and tap <b>Paste</b>.</p>`;
   const pasteBtn = (input, after) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sk-paste'; b.textContent = 'Paste'; b.onclick = async () => { try { input.value = await navigator.clipboard.readText(); input.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) { PH.toast('Press and hold in the box and choose Paste', 'info'); input.focus(); } }; return b; };
-  function musicHtml(it) {
+  // the song card: the title the student typed (never "Play" / "Open in ..."), and the song starts by itself when the status opens
+  function musicHtml(it, play) {
     const info = parseLink(it.link_url); if (!info) return '<div class="t">🎵</div>';
-    return `<div class="sk-music"><div class="sk-mi">${logo(info.provider, 56)}</div><b>${esc(it.link_title || info.provider + ' song')}</b><span>${esc(info.provider)}</span>
-      <div class="sk-pl">${info.embed ? `<button type="button" class="sk-play" data-embed="${esc(info.embed)}" data-h="${info.h}" data-p="${esc(info.provider)}">▶ Play here</button>` : ''}<a class="sk-open" href="${esc(info.url)}" target="_blank" rel="noopener">Open in ${esc(info.provider)} ↗</a></div></div>`;
+    const ttl = esc(it.link_title || info.provider);
+    let src = info.embed || '';
+    if (play && src) { if (/youtube\.com\/embed/.test(src)) src += (src.includes('?') ? '&' : '?') + 'autoplay=1&playsinline=1&rel=0&origin=' + encodeURIComponent(location.origin); }
+    const player = play && src ? `<iframe src="${esc(src)}" width="100%" height="${info.h > 200 ? 152 : info.h}" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" style="border-radius:14px;margin-top:10px;background:#000"></iframe>` : '';
+    const card = `<div class="sk-mi">${logo(info.provider, 52)}</div><b>♪ ${ttl}</b>${player}`;
+    return play && !src ? `<a class="sk-music" href="${esc(info.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${card}</a>` : `<div class="sk-music">${card}</div>`;
   }
-  // tapping Play puts the player in (a tap is needed so the phone allows sound)
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.sk-play'); if (!b) return;
-    let src = b.dataset.embed; const p = b.dataset.p;
-    if (/youtube\.com\/embed/.test(src)) src += (src.includes('?') ? '&' : '?') + 'autoplay=1&playsinline=1&rel=0&origin=' + encodeURIComponent(location.origin);
-    const f = document.createElement('iframe'); f.src = src; f.width = '100%'; f.height = b.dataset.h; f.frameBorder = '0'; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.setAttribute('style', 'border-radius:14px;margin-top:12px;background:#000');
-    const card = b.closest('.sk-music'); const old = card.querySelector('iframe'); if (old) old.remove(); b.textContent = p === 'Spotify' ? '▶ Tap play in the player' : '♪ Playing'; card.querySelector('.sk-pl').after(f);
-    document.dispatchEvent(new CustomEvent('sk-music-play'));   // the status viewer pauses its timer so the song is not cut off
-  });
 
   // ---------- styles ----------
   const css = document.createElement('style');
@@ -138,7 +134,7 @@ window.StatusKit = (() => {
       q('#skSend').onclick = async () => { const b = q('#skSend'); b.disabled = true; try { await send(); } catch (e) { PH.toast(e.message, 'error'); } finally { b.disabled = false; } };
     }
     let song = null;   // optional song for photo / layout / text / video statuses
-    const songRow = () => `<div class="sk-song"><details class="sk-sd2"><summary>♪ Add a song</summary>${appPicker(true)}<div class="sk-lrow"><input class="sk-in" id="skSong" maxlength="300" placeholder="Paste the song link here" inputmode="url" autocomplete="off" /></div><div class="sk-sd" id="skSongT"></div></details></div>`;
+    const songRow = () => `<div class="sk-song"><details class="sk-sd2"><summary>♪ Add a song</summary>${appPicker(true)}<div class="sk-lrow"><input class="sk-in" id="skSong" maxlength="300" placeholder="Paste the song link here" inputmode="url" autocomplete="off" /></div><input class="sk-in" id="skSongTitle" maxlength="60" placeholder="Song title (shown on your status)" style="margin-top:8px" /><div class="sk-sd" id="skSongT"></div></details></div>`;
     function bindSong() {
       const i = q('#skSong'); if (!i) return; let t = null; const lr = i.parentNode; if (!lr.querySelector('.sk-paste')) lr.appendChild(pasteBtn(i));
       i.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
@@ -147,7 +143,7 @@ window.StatusKit = (() => {
         song = { url: info.url, provider: info.provider, title: '' }; tt.textContent = '♪ ' + info.provider; const ttl = await linkTitle(info); if (song && song.url === info.url) { song.title = ttl; tt.textContent = '♪ ' + (ttl || info.provider); } }, 450); };
     }
     async function save(row) {
-      if (song && row.kind !== 'music') row = { ...row, link_url: song.url, link_provider: song.provider, link_title: song.title || null };
+      if (song && row.kind !== 'music') row = { ...row, link_url: song.url, link_provider: song.provider, link_title: ((q('#skSongTitle') && q('#skSongTitle').value.trim()) || song.title || null) };
       const r = await db.from('status_posts').insert({ group_id: G, hours, mentions, ...row }); if (r.error) throw new Error(r.error.message);
       close(); PH.toast('Status posted ✓', 'success'); onPosted && onPosted();
     }
@@ -165,8 +161,9 @@ window.StatusKit = (() => {
       bindTop();
       ov.querySelectorAll('.sk-opt').forEach((b) => (b.onclick = () => ({ text: textEd, music: musicEd, layout: () => layoutEd([]), voice: voiceEd, cam: () => q('#fCam').click() })[b.dataset.k]()));
       q('#skCam').onclick = () => q('#fCam').click(); q('#skGal').onclick = () => q('#fGal').click();
-      q('#fCam').onchange = (e) => e.target.files[0] && photoEd(e.target.files[0]);
-      q('#fGal').onchange = (e) => { const f = [...e.target.files].slice(0, 6); if (f.length === 1) (/^video\//.test(f[0].type) ? videoEd(f[0]) : photoEd(f[0])); else if (f.length > 1) { const imgs = f.filter((x) => /^image\//.test(x.type)); if (imgs.length !== f.length) PH.toast('Only photos can be used in a collage', 'info'); if (imgs.length > 1) layoutEd(imgs); else if (imgs.length === 1) photoEd(imgs[0]); } };
+      const edit1 = async (f) => { const b = await PH.cropEditor(f, { title: 'Crop photo' }); if (b) photoEd(b); };
+      q('#fCam').onchange = (e) => e.target.files[0] && edit1(e.target.files[0]);
+      q('#fGal').onchange = (e) => { const f = [...e.target.files].slice(0, 6); if (f.length === 1) (/^video\//.test(f[0].type) ? videoEd(f[0]) : edit1(f[0])); else if (f.length > 1) { const imgs = f.filter((x) => /^image\//.test(x.type)); if (imgs.length !== f.length) PH.toast('Only photos can be used in a collage', 'info'); if (imgs.length > 1) layoutEd(imgs); else if (imgs.length === 1) edit1(imgs[0]); } };
     }
 
     // ---------- text ----------
@@ -182,13 +179,17 @@ window.StatusKit = (() => {
     }
 
     // ---------- video ----------
+    const videoThumb = (url) => new Promise((res) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url; let done = false; const fin = (b) => { if (!done) { done = true; res(b); } };
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(0.4, (v.duration || 1) / 2); } catch (_) { fin(null); } };
+      v.onseeked = () => { try { const w = 540, k = w / (v.videoWidth || w), c = document.createElement('canvas'); c.width = w; c.height = Math.round((v.videoHeight || w) * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob((b) => fin(b), 'image/jpeg', 0.75); } catch (_) { fin(null); } };
+      v.onerror = () => fin(null); setTimeout(() => fin(null), 6000); });
     function videoEd(file) {
       if (file.size > 25e6) return PH.toast('Video is too big (max 25 MB)', 'error');
       const url = URL.createObjectURL(file), ext = (file.name.match(/\.[A-Za-z0-9]{2,4}$/) || ['.mp4'])[0]; let dur = 0;
       ov.innerHTML = `${top('Video status', home)}<div class="sk-body"><div class="sk-prev"><video id="skVid" src="${url}" controls playsinline muted style="max-width:100%;max-height:56vh;border-radius:14px"></video></div>
         <input class="sk-in" id="skCap" maxlength="200" placeholder="Add a caption…" />${songRow()}</div>${bar()}`;
       bindTop(home); const v = q('#skVid'); v.onloadedmetadata = () => { dur = Math.round(v.duration || 0); if (dur > 30) PH.toast('Viewers see the first 30 seconds', 'info'); };
-      bindBar(async () => save({ kind: 'video', video_path: await upload(file, 'video' + ext, file.type || 'video/mp4'), duration_s: Math.min(30, dur) || null, caption: q('#skCap').value.trim() || null }));
+      bindBar(async () => { const th = await videoThumb(url); save({ kind: 'video', video_path: await upload(file, 'video' + ext, file.type || 'video/mp4'), image_path: th ? await upload(th, 'thumb.jpg', 'image/jpeg') : null, duration_s: Math.min(30, dur) || null, caption: q('#skCap').value.trim() || null }); });
     }
 
     // ---------- one photo ----------
@@ -255,13 +256,13 @@ window.StatusKit = (() => {
     // ---------- music link ----------
     function musicEd() {
       let info = null, title = '';
-      ov.innerHTML = `${top('Music status', home)}<div class="sk-body"><p class="sk-note" style="font-size:13px;color:#fff">Choose your music app</p>${appPicker(false)}<div class="sk-lrow"><input class="sk-in" id="skLink" inputmode="url" placeholder="Paste the song link here" autocomplete="off" /></div>
+      ov.innerHTML = `${top('Music status', home)}<div class="sk-body"><p class="sk-note" style="font-size:13px;color:#fff">Choose your music app</p>${appPicker(false)}<div class="sk-lrow"><input class="sk-in" id="skLink" inputmode="url" placeholder="Paste the song link here" autocomplete="off" /></div><input class="sk-in" id="skTitle" maxlength="60" placeholder="Song title (shown on your status)" style="margin-top:8px" />
         <div id="skCard" style="display:grid;place-items:center"></div><input class="sk-in" id="skCap" maxlength="200" placeholder="Add a caption…" /></div>${bar()}`;
       bindTop(home); let tm = 0; q('.sk-lrow').appendChild(pasteBtn(q('#skLink')));
       q('#skLink').oninput = (e) => { clearTimeout(tm); tm = setTimeout(async () => { info = parseLink(e.target.value); title = ''; const c = q('#skCard');
         if (!info) { c.innerHTML = e.target.value.trim() ? '<p class="sk-note">That link is not supported. Share the song from Spotify, YouTube, YouTube Music, Apple Music, JioSaavn, Gaana, Wynk, Amazon Music or SoundCloud.</p>' : ''; return; }
         c.innerHTML = musicHtml({ link_url: info.url, link_title: '' }); title = await linkTitle(info); if (q('#skLink') && info) c.innerHTML = musicHtml({ link_url: info.url, link_title: title }); }, 450); };
-      bindBar(async () => { if (!info) throw new Error('Paste a supported music link'); await save({ kind: 'music', link_url: info.url, link_provider: info.provider, link_title: title || null, caption: q('#skCap').value.trim() || null }); });
+      bindBar(async () => { if (!info) throw new Error('Paste a supported music link'); await save({ kind: 'music', link_url: info.url, link_provider: info.provider, link_title: (q('#skTitle').value.trim() || title || null), caption: q('#skCap').value.trim() || null }); });
     }
 
     home();
