@@ -95,7 +95,7 @@
       <button class="btn" id="otpBtn" type="submit">Verify and continue</button>
       <button class="btn ghost" id="otpResend" type="button">Send the code again</button>
     </form>
-    <p class="muted small" style="text-align:center">Can’t find it? Check your spam folder.</p>
+    <p class="muted small" style="text-align:center">Can’t find it? Check Spam and Promotions. It can take up to 2 minutes.</p><button class="btn ghost small" id="otpOther" type="button" style="margin:6px auto 0;display:block">Use a different email</button>
   </section>
 
   <!-- ============ 2) JOIN OR CREATE ============ -->
@@ -242,6 +242,10 @@
     else PH.toast('Account created, but the photo could not upload', 'info');
   }
 
+  // clear messages when the email could not be sent
+  const mailErr = (m) => /rate limit|too many|seconds/i.test(m || '') ? 'Too many emails were sent. Please wait a few minutes and try again.'
+    : /not authorized|not allowed|invalid.*email/i.test(m || '') ? 'This email could not receive the code. Try another email, or ask your admin to finish the email setup.'
+    : /sending.*email|smtp|confirmation email/i.test(m || '') ? 'The email could not be sent. Your admin needs to finish the email (SMTP) setup in Supabase.' : m;
   // ---------- email code (OTP) ----------
   let otpEmail = '', resendT = null;
   function cooldown(sec) {
@@ -250,7 +254,7 @@
     tick(); resendT = setInterval(tick, 1000);
   }
   function showOtp(email) { otpEmail = email; $('#otpTo').textContent = email; $('#otpCode').value = ''; show('s-otp'); cooldown(30); setTimeout(() => $('#otpCode').focus(), 250); }
-  $('#otpBack').onclick = () => show('s-auth');
+  $('#otpBack').onclick = () => show('s-auth'); $('#otpOther').onclick = () => show('s-auth');
   $('#otpForm').onsubmit = async (e) => {
     e.preventDefault();
     const token = $('#otpCode').value.replace(/\D/g, '');
@@ -265,8 +269,8 @@
     finally { PH.setBusy(btn, false); }
   };
   $('#otpResend').onclick = async () => {
-    try { const { error } = await PH.db.auth.resend({ type: 'signup', email: otpEmail }); if (error) throw error; PH.toast('New code sent', 'success'); cooldown(30); }
-    catch (err) { PH.toast(err.message, 'error'); }
+    try { const { error } = await PH.db.auth.resend({ type: 'signup', email: otpEmail }); if (error) throw error; PH.toast('New code sent. Check Inbox, Spam and Promotions.', 'success'); cooldown(30); }
+    catch (err) { PH.toast(mailErr(err.message), 'error'); }
   };
 
   // ---------- sign up ----------
@@ -287,10 +291,14 @@
         email: v.email, password: v.password,
         options: { data: { full_name: v.full_name, nickname: v.nickname, phone: v.phone, dob: v.dob } } });
       if (error) throw error;
-      if (!data.session) { showOtp(v.email); return; }      // email code (OTP) step
+      if (!data.session) {   // no email check: log straight in. (If this fails, "Confirm email" is still ON in Supabase.)
+        const r = await PH.db.auth.signInWithPassword({ email: v.email, password: v.password });
+        if (r.error) throw new Error('Email confirmation is still switched on in Supabase. Turn off "Confirm email" (Authentication → Sign In / Providers → Email), then try again.');
+        data.user = r.data.user;
+      }
       await savePhoto(data.user.id);
       await afterAuth();
-    } catch (err) { PH.toast(err.message, 'error'); }
+    } catch (err) { PH.toast(mailErr(err.message), 'error'); }
     finally { PH.setBusy(btn, false); }
   };
 
@@ -301,7 +309,7 @@
     const btn = $('#loginBtn'); PH.setBusy(btn, true, 'Logging in…');
     try {
       const { error } = await PH.db.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPassword').value });
-      if (error) throw error;
+      if (error) throw new Error(/not confirmed/i.test(error.message) ? 'This account was created while email confirmation was ON. Ask the admin to confirm it in Supabase, or sign up again with a new email.' : error.message);
       await afterAuth();
     } catch (err) { PH.toast(err.message, 'error'); }
     finally { PH.setBusy(btn, false); }

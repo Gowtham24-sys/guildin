@@ -124,7 +124,7 @@
     .ttsec1 { padding-bottom: 9px; } .calsec1 { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-bottom: 9px; }
     .ttsec2, .calsec2 { padding-top: 10px; scroll-snap-align: start; }
     .calsp { margin-top: 5px; font-size: 12.5px; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .calmore { position: absolute; right: 0; bottom: 8px; font-size: 10.5px; color: var(--muted); }
+    .calmore { display: none; }
     .agh2 { font-size: 10.5px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 2px 0 5px; }
     .hscroll { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-bottom: 12px; } .hscroll::-webkit-scrollbar { display: none; }
     .hcard { flex: 0 0 100%; scroll-snap-align: start; border-radius: 14px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 3px; border: 1.5px solid color-mix(in srgb, var(--k) 60%, transparent); background: color-mix(in srgb, var(--k) 16%, transparent); }
@@ -135,8 +135,8 @@
     .sv-songbox { margin-top: 10px; padding: 10px; border-radius: 16px; background: rgba(0,0,0,.55); }
     .tthero b, .ttc b { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hscroll .hcard { flex: 0 0 88%; } .hscroll .hcard:only-child { flex-basis: 100%; }
-    .exchip { display: grid; gap: 3px; margin-top: 7px; border-radius: 14px; padding: 9px 11px; background: linear-gradient(135deg, rgba(255,122,89,.26), rgba(255,181,71,.2)); border: 1.5px solid rgba(255,181,71,.55); }
-    .exchip b { font-size: 16px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .exchip .dt { font-size: 12px; color: var(--muted); } .exchip em { font-style: normal; font-size: 12.5px; font-weight: 800; color: #ffd58a; }
+    .exchip { display: grid; gap: 2px; margin-top: 6px; border-radius: 14px; padding: 7px 10px; max-height: 112px; overflow: hidden; background: linear-gradient(135deg, rgba(255,122,89,.26), rgba(255,181,71,.2)); border: 1.5px solid rgba(255,181,71,.55); }
+    .exchip b { font-size: 15px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .exchip .dt { font-size: 12px; color: var(--muted); } .exchip em { font-style: normal; font-size: 11.5px; font-weight: 800; line-height: 1.25; color: #ffd58a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .exchip .badge { justify-self: start; font-size: 10px; padding: 2px 8px; }
     .cv .vt { font-size: 13px; font-weight: 800; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cv .vgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
     .vb { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 6px 2px; display: grid; justify-items: center; gap: 1px; font: inherit; cursor: pointer; } .vb span { font-size: 19px; line-height: 1; } .vb small { font-size: 9.5px; font-weight: 700; }
     .vplay { position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 11px; z-index: 2; }
@@ -254,7 +254,11 @@
   async function renderElection() {
     const el = $('#electionCard'); let st;
     try { st = await PH.rpc('election_state', { p_group: G }); } catch (_) { return; }
-    if (st.phase === 'closed') { el.innerHTML = ''; return; }
+    if (st.phase === 'closed') {   // the result stays on Home for 3 days
+      const fin = st.finalized_at ? new Date(st.finalized_at) : null, cs = st.candidates || [];
+      if (!fin || Date.now() - fin > 3 * 864e5 || !cs.length) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="card elec fade-in"><h3>🏆 CR election result</h3><p class="muted small" style="margin:6px 0">${st.voted} of ${st.total} students voted</p>${cs.map((c, i) => `<div class="cand">${PH.avatarHtml(c.name, c.avatar_path, 38)}<b class="grow">${esc(c.name)}</b>${(c.votes || 0) > 0 && i === 0 ? '<span class="badge">CR</span>' : (c.votes || 0) > 0 && i === 1 ? '<span class="badge">Co-CR</span>' : ''}<span class="muted small">${c.votes || 0} votes</span></div>`).join('')}</div>`; PH.fillAvatars(el); return;
+    }
     const left = (iso) => { const ms = new Date(iso) - Date.now(); if (ms <= 0) return '0m'; const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000); return h ? `${h}h ${m}m` : `${m}m`; };
     let body = '';
     if (st.phase === 'waiting') body = `<h3>🗳️ CR election</h3><p class="muted small" style="margin-top:6px">Starts automatically when everyone joins — <b>${st.joined}/${st.needed}</b> joined so far.${A.isStaff && A.group.invite_code ? ` Invite code: <b>${esc(A.group.invite_code)}</b>` : ''}</p>${st.can_start ? '<p class="muted small" style="margin-top:6px">80% of your class has joined, so you can start the election now.</p><button class="btn" id="startEl" style="margin-top:10px" type="button">Start the CR election</button>' : ''}`;
@@ -262,10 +266,11 @@
       const cands = st.candidates.map((c) => `<div class="cand">${PH.avatarHtml(c.name, c.avatar_path, 38)}<b class="grow">${esc(c.name)}</b>${st.phase === 'voting' ? (st.my_vote ? (st.my_vote === c.user_id ? '<span class="badge">Your vote ✓</span>' : '') : `<button class="btn small" data-vote="${c.user_id}">Vote</button>`) : ''}</div>`).join('');
       body = st.phase === 'nominations'
         ? `<h3>🗳️ CR nominations open</h3><p class="muted small" style="margin:6px 0">First 5 candidates only · closes in ${left(st.nominations_close_at)}</p>${cands || '<p class="muted small">No candidates yet.</p>'}${!A.isAdmin && !st.i_am_candidate && st.candidates.length < 5 ? '<button class="btn" id="nomBtn" style="margin-top:10px">Nominate me as CR</button>' : ''}`
-        : `<h3>🗳️ Vote for your CR</h3><p class="muted small" style="margin:6px 0">Most votes → CR1, second → CR2 · closes in ${left(st.voting_close_at)}</p>${cands}`;
+        : `<h3>🗳️ Vote for your CR</h3><p class="muted small" style="margin:6px 0">Most votes → CR, second → Co-CR · closes in ${left(st.voting_close_at)}</p><p class="muted small" style="margin:0 0 8px"><b>${st.voted}/${st.total}</b> students have voted${st.voted >= st.total ? '' : ' · counted automatically when everyone has voted'}</p>${cands}${st.can_count ? '<button class="btn" id="countEl" style="margin-top:10px" type="button">Count votes now</button>' : A.isAdmin ? `<p class="muted small" style="margin-top:8px">You can count the votes once 80% have voted (now ${Math.round((st.voted * 100) / Math.max(1, st.total))}%).</p>` : ''}`;
     }
     el.innerHTML = `<div class="card elec fade-in">${body}</div>`; PH.fillAvatars(el);
     const se = $('#startEl'); if (se) se.onclick = () => { if (confirm('Start the CR election now? Students who have not joined yet will not be able to stand or vote until they join.')) guard(async () => { await PH.rpc('start_election_now', { p_group: G }); PH.toast('Election started', 'success'); renderElection(); }); };
+    const ce = $('#countEl'); if (ce) ce.onclick = () => { if (confirm('Count the votes now? The CR and Co-CR will be made from the votes so far.')) guard(async () => { await PH.rpc('count_votes_now', { p_group: G }); PH.toast('Votes counted. CRs are elected!', 'success'); renderElection(); }); };
     const nb = $('#nomBtn'); if (nb) nb.onclick = () => guard(async () => { await PH.rpc('nominate_myself', { p_group: G }); PH.toast('You are nominated!', 'success'); renderElection(); });
     el.querySelectorAll('[data-vote]').forEach((b) => (b.onclick = () => guard(async () => { await PH.rpc('cast_vote', { p_group: G, p_candidate: b.dataset.vote }); PH.toast('Vote cast ✓', 'success'); renderElection(); })));
   }
@@ -678,6 +683,7 @@
     s.el.querySelector('#rsN').onclick = () => s.close();
     s.el.querySelector('#rsY').onclick = () => guard(async () => { await PH.rpc('restart_election', { p_group: G }); s.close(); PH.toast('Election restarted', 'success'); renderElection(); });
   }
+  setInterval(() => guard(renderElection), 45000);
   guard(renderElection); guard(birthdays); staffReminders(); setTimeout(() => guard(restartPrompt), 2500);
 })();
 </script>

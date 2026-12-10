@@ -7,6 +7,7 @@
   <title>Guildin · Relax Zone</title>
   <link rel="stylesheet" href="shared.css" />
   <style>
+    .rem-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .btn.exit { background: rgba(255,93,115,.16); border: 2px solid #ff5d73; color: #ff8a98; box-shadow: 0 0 0 4px rgba(255,93,115,.12); }
     .lvl { margin-top: 14px; } .lvl .row.between { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
     .lvl input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; border-radius: 8px; margin: 18px 0 10px; outline: none; background: linear-gradient(90deg, #2fd27f, #f4c430 50%, #ff5d73); }
     .lvl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 10px rgba(0,0,0,.55); }
@@ -691,7 +692,7 @@
     const g = { key, online: !!opts.sid, sid: opts.sid || null, me: opts.me || 0, ids: opts.ids || [ME, null], st: opts.st || E.init(!opts.sid, opts.opts || {}), gopts: opts.opts || {}, stats: {}, before: {}, ach: [], turn: opts.turn === undefined ? (E.freeStart ? null : 0) : opts.turn, ui: { letter: 'S' }, reported: false, status: 'active', msg: '', fx: false };
     const names = g.online ? g.ids.map((id) => (id === ME ? 'You' : nameOf(id))) : ['You', 'Computer 🤖'];
     const ov = document.createElement('div'); ov.className = 'gm'; ov.style.setProperty('--gc', gdef.c); document.body.appendChild(ov); PHAds.bar('game_play', ov); let timer = null, poll = null;
-    const close = () => { clearTimeout(timer); clearTimeout(poll); try { rt && db.removeChannel(rt); } catch (_) {} document.removeEventListener('visibilitychange', onVis); ov.remove(); openSid = null; pollSessions(); };
+    const close = () => { clearTimeout(timer); clearTimeout(poll); clearInterval(g.remT); try { rt && db.removeChannel(rt); } catch (_) {} document.removeEventListener('visibilitychange', onVis); ov.remove(); openSid = null; pollSessions(); };
     const over = () => !!(g.st && g.st.res);
     const statusText = () => { const w = g.st.res.w, o = g.ids[1 - g.me], s = g.stats[ME];
       if (w === 'draw') return `🤝 ${gdef.name}: ${nameOf(ME)} drew with ${nameOf(o)} 🎮`;
@@ -703,6 +704,21 @@
     const plCard = (i, turn) => { const id = g.ids[i], p = id ? people[id] : null, s = id ? g.stats[id] : null;
       if (!g.online) return `<div class="pl ${turn ? 'turn' : ''}">${i === g.me ? esc(names[i]) : 'Computer 🤖'}<small>${i === g.me ? 'you' : 'practice'}</small></div>`;
       return `<div class="pl ${turn ? 'turn' : ''}">${PH.avatarHtml(p ? p.name : '?', p ? p.avatar : null, 36)}${id === ME ? 'You' : esc(nameOf(id))}</div>`; };
+    const acceptRematch = async () => { await PH.rpc('respond_game', { p_session: g.incoming.id, p_accept: true }); const row = (await db.from('game_sessions').select('*').eq('id', g.incoming.id).single()).data; close(); openOnline(row); };
+    async function checkRematch() {
+      if (!over() || !ov.isConnected) return clearInterval(g.remT);
+      const other = g.ids[1 - g.me];
+      if (g.rem) {   // my own request: did they accept?
+        const { data: row } = await db.from('game_sessions').select('*').eq('id', g.rem.id).maybeSingle();
+        if (row && row.status === 'active') { close(); return openOnline(row); }
+        if (row && row.status === 'declined') { g.rem = null; g.msg = 'They did not accept the rematch.'; render(); return; }
+      }
+      if (!g.rem) {   // their request to me
+        const { data } = await db.from('game_sessions').select('*').eq('group_id', G).eq('status', 'waiting').eq('game_key', g.key).eq('host_id', other).eq('guest_id', ME).order('created_at', { ascending: false }).limit(1);
+        const r = data && data[0];
+        if (r && Date.now() - new Date(r.created_at) < 600000) { if (!g.incoming || g.incoming.id !== r.id) { g.incoming = r; render(); } } else if (g.incoming) { g.incoming = null; render(); }
+      }
+    }
     const render = () => {
       const res = over() ? g.st.res.w : null;
       const banner = res == null ? '' : `<div class="banner">${res === 'draw' ? '🤝 It\'s a draw' : res === g.me ? '🎉 You won!' : (g.online ? `😅 ${esc(names[res])} won` : '😅 Computer won')}</div>`;
@@ -713,9 +729,19 @@
         ${g.msg ? `<p class="muted small" style="text-align:center">${esc(g.msg)}</p>` : ''}
         
         ${over() && !g.online ? '<button class="btn" id="again">Play again</button>' : ''}
+        ${over() && g.online ? `${g.incoming ? `<div class="card" style="text-align:center"><b>${esc(nameOf(g.ids[1 - g.me]))} wants a rematch!</b><div class="row" style="justify-content:center;gap:8px;margin-top:8px"><button class="btn small" id="remYes" type="button">Accept</button><button class="btn ghost small" id="remNo" type="button">Decline</button></div></div>` : ''}${g.rem ? `<p class="muted small" style="text-align:center">Waiting for ${esc(nameOf(g.ids[1 - g.me]))} to accept… <button class="btn ghost small" id="remCancel" type="button">Cancel</button></p>` : ''}<div class="rem-row"><button class="btn" id="remBtn" type="button" ${g.rem ? 'disabled' : ''}>🔁 Rematch</button><button class="btn exit" id="exitBtn" type="button">Exit</button></div>` : ''}
         ${g.online && !over() ? '<button class="btn ghost small" id="endg" style="margin:6px auto 0;display:block">✕ End game</button>' : ''}</div>`;
       PH.fillAvatars(ov);
       ov.querySelector('#cl').onclick = close;
+      if (g.online && over()) {
+        if (!g.remWatch) { g.remWatch = true; g.remT = setInterval(checkRematch, 2000); }
+        const q = (id) => ov.querySelector(id);
+        if (q('#exitBtn')) q('#exitBtn').onclick = close;
+        if (q('#remBtn')) q('#remBtn').onclick = () => guard(async () => { if (g.incoming) return acceptRematch(); const id = await PH.rpc('request_game', { p_group: G, p_game: g.key, p_opponent: g.ids[1 - g.me], p_options: g.gopts || {} }); g.rem = { id }; g.msg = ''; render(); });
+        if (q('#remYes')) q('#remYes').onclick = () => guard(acceptRematch);
+        if (q('#remNo')) q('#remNo').onclick = () => guard(async () => { await PH.rpc('respond_game', { p_session: g.incoming.id, p_accept: false }); g.incoming = null; render(); });
+        if (q('#remCancel')) q('#remCancel').onclick = () => guard(async () => { await endGame(g.rem.id); g.rem = null; render(); });
+      }
       const eg = ov.querySelector('#endg'); if (eg) eg.onclick = async () => { if (confirm('End this game? It will be cancelled for both players.') && await endGame(g.sid)) close(); };
       const ag = ov.querySelector('#again'); if (ag) ag.onclick = () => { g.st = E.init(true, g.gopts); g.turn = E.freeStart ? null : 0; g.ui = { letter: 'S' }; g.fx = false; render(); };
       ov.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { const r = E.act && E.act(g.ui, b.dataset.act, b.dataset.v, g.st, ctx()); if (r && r.mv) play(r.mv); else render(); }));

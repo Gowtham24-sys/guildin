@@ -21,13 +21,33 @@
   const store = () => { try { if (st && !st.saved) localStorage.setItem(PH.CODE_KEY, JSON.stringify(st)); } catch (_) {} };
   const $ = (s) => ov.querySelector(s);
 
-  // ---------- which corrected lines changed (compares original and corrected, line by line) ----------
-  function diffChanged(orig, corr) {
-    const norm = (l) => l.replace(/\s+/g, ' ').trim(), a = orig.map(norm), b = corr.map(norm), n = a.length, m = b.length, dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    const same = new Set(); let i = 0, j = 0;
-    while (i < n && j < m) { if (a[i] === b[j]) { same.add(j); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
-    const out = []; for (let k = 0; k < m; k++) if (!same.has(k)) out.push(k + 1); return out;
+  // ---------- which corrected lines changed, and the exact characters that were fixed (shown in red inside the green line) ----------
+  function lcsPairs(A, B) {
+    const n = A.length, m = B.length, dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const pairs = []; let i = 0, j = 0;
+    while (i < n && j < m) { if (A[i] === B[j]) { pairs.push([i, j]); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
+    return pairs;
+  }
+  function charMarks(a, b) {                       // ranges [start, end) in b that are not in a
+    const keep = new Set(lcsPairs([...a], [...b]).map((p) => p[1])), out = []; let st = -1;
+    for (let k = 0; k <= b.length; k++) { const bad = k < b.length && !keep.has(k); if (bad && st < 0) st = k; if (!bad && st >= 0) { out.push([st, k]); st = -1; } }
+    return out;
+  }
+  function analyze(orig, corr) {
+    const norm = (l) => l.replace(/\s+/g, ' ').trim(), pairs = lcsPairs(orig.map(norm), corr.map(norm)), changed = [], marks = {};
+    let pi = 0, i0 = 0, j0 = 0;
+    const gap = (i1, j1) => {
+      const n = i1 - i0, m = j1 - j0;
+      for (let k = 0; k < m; k++) {
+        const line = j0 + k; changed.push(line + 1);
+        if (k < n) { const mk = charMarks(orig[i0 + k], corr[line]); if (mk.length) marks[line + 1] = mk; }
+        else { const t = corr[line], st = t.length - t.trimStart().length; if (t.trim()) marks[line + 1] = [[st, t.length]]; }   // a new line: all of it
+      }
+    };
+    for (const [i, j] of pairs) { gap(i, j); i0 = i + 1; j0 = j + 1; }
+    gap(orig.length, corr.length);
+    return { changed, marks };
   }
 
   // ---------- photo: smaller file, clearer ink, blur check ----------
@@ -127,7 +147,8 @@
   }
 
   // ---------- screens ----------
-  const rows = (lines, changed, bad) => lines.map((l, i) => `<div class="cl ${changed && changed.has(i + 1) ? 'ch' : ''} ${bad && bad.has(i + 1) ? 'bd' : ''}"><i>${i + 1}</i><code>${esc(l) || '&nbsp;'}</code></div>`).join('');
+  const mark = (l, mk) => { if (!mk || !mk.length) return esc(l) || '&nbsp;'; let o = '', p = 0; mk.forEach(([a, b]) => { o += esc(l.slice(p, a)) + '<mark class="er">' + esc(l.slice(a, b)) + '</mark>'; p = b; }); return o + esc(l.slice(p)); };
+  const rows = (lines, changed, bad, marks) => lines.map((l, i) => `<div class="cl ${changed && changed.has(i + 1) ? 'ch' : ''} ${bad && bad.has(i + 1) ? 'bd' : ''}"><i>${i + 1}</i><code>${marks && changed && changed.has(i + 1) ? mark(l, marks[i + 1]) : esc(l) || '&nbsp;'}</code></div>`).join('');
   function title(t) { $('#cmTitle').textContent = t; }
 
   function viewStart() {
@@ -150,7 +171,7 @@
       const box = $('#cmList'); if (!box) return;
       box.innerHTML = a && a.length ? a.map((x) => `<div class="cm-sv" data-id="${x.id}"><div class="grow"><b>${esc(x.title)}</b><small>${new Date(x.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${x.errors} errors${x.has_algorithm ? ' · algorithm' : ''}${x.has_flowchart ? ' · flowchart' : ''}</small></div><button class="cm-ib" data-del="${x.id}" aria-label="Delete">${ic('trash', 18)}</button></div>`).join('') : '<p class="muted small">Nothing saved yet.</p>';
       box.onclick = (e) => { const d = e.target.closest('[data-del]'); if (d) { if (confirm('Delete this saved code?')) PH.rpc('code_delete', { p_id: +d.dataset.del }).then(viewStart).catch((er) => PH.toast(er.message, 'error')); return; }
-        const r = e.target.closest('[data-id]'); if (r) PH.rpc('code_get', { p_id: +r.dataset.id }).then((c) => { st = { src: c.source, language: c.language || '', original: c.original.split('\n'), corrected: c.corrected.split('\n'), errors: c.errors || [], note: '', algorithm: c.algorithm, flow: c.flowchart, saved: c.id }; st.changed = diffChanged(st.original, st.corrected); viewResult(); }).catch((er) => PH.toast(er.message, 'error')); };
+        const r = e.target.closest('[data-id]'); if (r) PH.rpc('code_get', { p_id: +r.dataset.id }).then((c) => { st = { src: c.source, language: c.language || '', original: c.original.split('\n'), corrected: c.corrected.split('\n'), errors: c.errors || [], note: '', algorithm: c.algorithm, flow: c.flowchart, saved: c.id }; st.changed = analyze(st.original, st.corrected).changed; viewResult(); }).catch((er) => PH.toast(er.message, 'error')); };
     }).catch(() => { const box = $('#cmList'); if (box) box.innerHTML = '<p class="muted small">Saved code needs the latest backend update.</p>'; });
   }
 
@@ -206,18 +227,18 @@
   function accept(r, src, originalLines) {
     if (!r.readable) { const s = PH.sheet(`<h2>Please upload a clearer photo</h2><p class="muted" style="margin:6px 0 14px;line-height:1.45">${esc(r.reason || 'The code could not be read.')}</p><button class="btn" type="button" id="ok">OK</button>`); s.el.querySelector('#ok').onclick = () => s.close(); return; }
     const original = originalLines || r.original;
-    st = { src, language: r.language || '', original, corrected: r.corrected, errors: r.errors || [], note: r.note || '', algorithm: null, flow: null, saved: null }; st.changed = diffChanged(st.original, st.corrected);
+    st = { src, language: r.language || '', original, corrected: r.corrected, errors: r.errors || [], note: r.note || '', algorithm: null, flow: null, saved: null }; st.changed = analyze(st.original, st.corrected).changed;
     if (src === 'text') { try { localStorage.removeItem('ph_code_draft'); } catch (_) {} }
     store(); viewResult();
   }
 
   function viewResult() {
-    cur = 'result'; title(st.saved ? 'Saved code' : 'Result'); const changed = new Set(st.changed), bad = new Set(st.errors.map((e) => e.line)), n = st.errors.length;
+    cur = 'result'; title(st.saved ? 'Saved code' : 'Result'); const AN = analyze(st.original, st.corrected), changed = new Set(AN.changed), bad = new Set(st.errors.map((e) => e.line)), n = st.errors.length;
     $('#cmBody').innerHTML = `
       <div class="cm-badges"><span>${esc(st.language || 'Code')}</span><span class="${n ? 'er' : 'ok'}">${n ? n + (n === 1 ? ' error' : ' errors') : 'No errors'}</span></div>
       <h3 class="cm-h">${n ? 'Corrected code' : 'Your code'}</h3>
-      <div class="cm-code">${rows(st.corrected, changed)}</div>
-      ${n ? '<div class="cm-leg"><span class="gd"></span> Green lines were corrected</div>' : '<div class="cm-leg ok">No errors found. Your code looks correct.</div>'}
+      <div class="cm-code">${rows(st.corrected, changed, null, AN.marks)}</div>
+      ${n ? '<div class="cm-leg"><span class="gd"></span> Green line = corrected &nbsp;·&nbsp; <span class="rd">red</span> = the exact fix</div>' : '<div class="cm-leg ok">No errors found. Your code looks correct.</div>'}
       <details class="cm-orig"><summary>Show my original code</summary><div class="cm-code">${rows(st.original, null, bad)}</div></details>
       ${st.note ? `<p class="cm-note">${esc(st.note)}</p>` : ''}
       ${n ? `<h3 class="cm-h">Errors found</h3>${st.errors.map((e) => `<div class="cm-err"><div class="r1"><span class="ln">Line ${e.line}</span><b>${esc(e.type)}</b></div><p><em>Why:</em> ${esc(e.why)}</p><p><em>Fix:</em> ${esc(e.fix)}</p></div>`).join('')}` : ''}
@@ -283,7 +304,7 @@
   .cm-badges { display: flex; gap: 8px; } .cm-badges span { padding: 5px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; font-weight: 800; } .cm-badges .er { color: #ff8a8a; border-color: rgba(255,93,115,.4); } .cm-badges .ok { color: #5de1a0; border-color: rgba(47,210,127,.4); }
   .cm-code { border: 1px solid var(--line); border-radius: 14px; background: #0d0d1c; overflow-x: auto; padding: 8px 0; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .cl { display: flex; min-width: max-content; } .cl i { width: 38px; text-align: right; padding-right: 10px; color: #5b5f8a; font-style: normal; flex: none; user-select: none; } .cl code { color: #e8e8ff; white-space: pre; padding-right: 14px; font: inherit; }
-  .cl.ch { background: rgba(47,210,127,.2); box-shadow: inset 3px 0 0 #2fd27f; } .cl.ch code { color: #c9ffe3; } .cl.bd { background: rgba(255,93,115,.16); box-shadow: inset 3px 0 0 #ff5d73; }
+  .cl.ch { background: rgba(47,210,127,.2); box-shadow: inset 3px 0 0 #2fd27f; } .cl.ch code { color: #c9ffe3; } .cl code mark.er { background: rgba(255,80,80,.38); color: #ffd0d0; font-weight: 800; border-radius: 3px; padding: 0 1px; box-shadow: 0 1px 0 #ff5d73; } .cm-leg .rd { color: #ff8a8a; font-weight: 800; } .cl.bd { background: rgba(255,93,115,.16); box-shadow: inset 3px 0 0 #ff5d73; }
   .cm-leg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 8px 2px; } .cm-leg .gd { width: 14px; height: 14px; border-radius: 4px; background: rgba(47,210,127,.4); border-left: 3px solid #2fd27f; } .cm-leg.ok { color: #5de1a0; font-weight: 700; }
   .cm-orig { margin: 10px 0; } .cm-orig summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 6px 2px; } .cm-note { color: var(--muted); font-size: 13px; margin: 8px 2px; font-style: italic; }
   .cm-err { border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; } .cm-err .r1 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; } .cm-err .ln { background: rgba(255,93,115,.18); color: #ff9aa6; border-radius: 8px; padding: 2px 9px; font-weight: 800; font-size: 12.5px; }
@@ -291,6 +312,10 @@
   .cm-act { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0 6px; flex-wrap: wrap; } .cm-act .btn { width: auto; display: inline-flex; align-items: center; gap: 8px; }
   .cm-card { border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 14px; margin-top: 14px; } .cm-steps { padding-left: 4px; list-style: none; display: grid; gap: 7px; } .cm-steps li { font-size: 14px; line-height: 1.45; }
   .cm-flow { margin-top: 10px; overflow: auto; border-radius: 12px; background: #fff; max-height: 70vh; } .cm-flow svg { display: block; }
+  .tgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .tgrid > button, .tgrid > label { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 96px; padding: 14px 6px 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; position: relative; }
+  .tgrid > button:active, .tgrid > label:active { transform: scale(.97); }
+  .tgrid button span svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .tgrid label { display: grid; justify-items: center; gap: 6px; padding: 14px 6px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: 13px; cursor: pointer; position: relative; color: var(--text); }
   .tgrid label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
   .tgrid label span svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
